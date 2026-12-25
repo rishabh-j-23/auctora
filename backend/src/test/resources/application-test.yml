@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:auctora-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/common
+
+auctora:
+  jwt-secret: test-jwt-secret-for-integration-tests-only-0123456789abcdef
+  master-key: test-master-key-for-integration-tests-only-0123456789
+  token-ttl-seconds: 900
+  approval-ttl-seconds: 300
+
+logging:
+  level:
+    root: WARN
+    dev.auctora: INFO

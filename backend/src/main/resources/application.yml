@@ -1,0 +1,40 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: auctora
+  # Running without SPRING_PROFILES_ACTIVE uses the `dev` profile (PostgreSQL on localhost:5432,
+  # started with `docker compose -f docker-compose.dev.yml up -d`).
+  # Set SPRING_PROFILES_ACTIVE=prod for another PostgreSQL + strict secret validation.
+  profiles:
+    default: dev
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # Hashed assets under /assets/** are cached for a year by WebConfig; everything else
+          # (index.html, favicon) must be revalidated so a deploy never serves stale HTML.
+          no-cache: true
+
+auctora:
+  token-ttl-seconds: ${AUCTORA_TOKEN_TTL:900}
+  approval-ttl-seconds: ${AUCTORA_APPROVAL_TTL:300}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    dev.auctora: INFO

@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/dist
+**/target
+backend/data
+data
+docs
+*.md
+.env
+.env.*

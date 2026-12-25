@@ -1,0 +1,19 @@
+# Development profile (also the default when no profile is active).
+# PostgreSQL 16 on localhost:5432 (database/user/password all `auctora` by default), started with:
+#   docker compose -f docker-compose.dev.yml up -d
+# Permissive CORS for the Vite dev server and weak-secret warnings for local work.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/auctora}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.postgresql.Driver}
+    username: ${SPRING_DATASOURCE_USERNAME:auctora}
+    password: ${SPRING_DATASOURCE_PASSWORD:auctora}
+  flyway:
+    locations: classpath:db/migration/common,classpath:db/migration/postgresql
+
+auctora:
+  jwt-secret: ${AUCTORA_JWT_SECRET:auctora-dev-jwt-secret-change-me-in-production-0123456789}
+  master-key: ${AUCTORA_MASTER_KEY:auctora-dev-master-key-change-me-in-production}
+  frontend-origin: ${AUCTORA_FRONTEND_ORIGIN:http://localhost:5173}
+  # Also allows http://localhost:5173 and http://127.0.0.1:5173 for Vite hot-reload setups.
+  dev-cors: true

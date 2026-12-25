@@ -1,0 +1,25 @@
+# Production profile: SPRING_PROFILES_ACTIVE=prod
+# - PostgreSQL 16 datasource (override with SPRING_DATASOURCE_URL / USERNAME / PASSWORD)
+# - Strong AUCTORA_JWT_SECRET and AUCTORA_MASTER_KEY are mandatory; the app refuses to start with
+#   empty or development values (StartupChecks).
+# - Cross-origin requests are allowed only from AUCTORA_FRONTEND_ORIGIN (unset = same-origin only,
+#   which is all the bundled SPA needs).
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/auctora}
+    driver-class-name: org.postgresql.Driver
+    username: ${SPRING_DATASOURCE_USERNAME:auctora}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  flyway:
+    locations: classpath:db/migration/common,classpath:db/migration/postgresql
+
+auctora:
+  # No defaults on purpose: StartupChecks fails fast when these are missing or weak.
+  jwt-secret: ${AUCTORA_JWT_SECRET:}
+  master-key: ${AUCTORA_MASTER_KEY:}
+  frontend-origin: ${AUCTORA_FRONTEND_ORIGIN:}
+  dev-cors: false
+
+logging:
+  level:
+    dev.auctora: INFO

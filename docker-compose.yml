@@ -1,0 +1,56 @@
+# Auctora - single image + PostgreSQL 16.
+#
+#   export AUCTORA_JWT_SECRET="$(openssl rand -base64 48)"
+#   export AUCTORA_MASTER_KEY="$(openssl rand -base64 48)"
+#   export AUCTORA_DB_PASSWORD="$(openssl rand -base64 24)"
+#   docker compose up --build
+#
+# Then open http://localhost:8080. The app runs the `prod` Spring profile
+# (PostgreSQL datasource, PostgreSQL Flyway migrations + strict secret validation).
+name: auctora
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: auctora
+      POSTGRES_USER: auctora
+      POSTGRES_PASSWORD: ${AUCTORA_DB_PASSWORD:?Set AUCTORA_DB_PASSWORD to a strong password}
+    volumes:
+      - auctora-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auctora -d auctora"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auctora
+      SPRING_DATASOURCE_USERNAME: auctora
+      SPRING_DATASOURCE_PASSWORD: ${AUCTORA_DB_PASSWORD}
+      AUCTORA_JWT_SECRET: ${AUCTORA_JWT_SECRET:?Set AUCTORA_JWT_SECRET (at least 32 random characters)}
+      AUCTORA_MASTER_KEY: ${AUCTORA_MASTER_KEY:?Set AUCTORA_MASTER_KEY (at least 24 random characters)}
+      AUCTORA_TOKEN_TTL: ${AUCTORA_TOKEN_TTL:-900}
+      AUCTORA_APPROVAL_TTL: ${AUCTORA_APPROVAL_TTL:-300}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+volumes:
+  auctora-pgdata:

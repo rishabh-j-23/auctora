@@ -1,0 +1,41 @@
+package dev.auctora.service;
+
+import dev.auctora.common.ApiException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+import java.util.Optional;
+
+@Service
+public class AccessService {
+    private final JdbcClient jdbc;
+
+    public AccessService(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public String requireMember(String userId, String workspaceId) {
+        return findRole(userId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("workspace_not_found", "Workspace not found."));
+    }
+
+    public String requireAdmin(String userId, String workspaceId) {
+        String role = requireMember(userId, workspaceId);
+        if (!isAdmin(role)) {
+            throw ApiException.forbidden("admin_required", "Workspace admin role required.");
+        }
+        return role;
+    }
+
+    public Optional<String> findRole(String userId, String workspaceId) {
+        return jdbc.sql("SELECT role FROM memberships WHERE workspace_id = :ws AND user_id = :user")
+                .param("ws", workspaceId)
+                .param("user", userId)
+                .query(String.class)
+                .optional();
+    }
+
+    public static boolean isAdmin(String role) {
+        return "OWNER".equals(role) || "ADMIN".equals(role);
+    }
+}

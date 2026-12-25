@@ -1,0 +1,56 @@
+package dev.auctora.web;
+
+import dev.auctora.config.AuthUser;
+import dev.auctora.service.AuthService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api")
+public class AuthController {
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/auth/signup")
+    public AuthService.AuthResult signup(@Valid @RequestBody SignupRequest request) {
+        return authService.signup(request.name(), request.email(), request.password());
+    }
+
+    @PostMapping("/auth/login")
+    public AuthService.AuthResult login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request.email(), request.password());
+    }
+
+    @PostMapping("/auth/logout")
+    public Map<String, Object> logout() {
+        // Tokens are stateless; the client discards its token. Kept for API completeness.
+        return Map.of("ok", true);
+    }
+
+    @GetMapping("/me")
+    public AuthService.MeView me(@AuthenticationPrincipal AuthUser user) {
+        return authService.me(user.id());
+    }
+
+    public record SignupRequest(@NotBlank(message = "is required") @Size(max = 120) String name,
+                                @NotBlank(message = "is required") @Email(message = "must be a valid email") String email,
+                                @NotBlank(message = "is required") @Size(min = 8, max = 200, message = "must be at least 8 characters") String password) {
+    }
+
+    public record LoginRequest(@NotBlank(message = "is required") String email,
+                               @NotBlank(message = "is required") String password) {
+    }
+}

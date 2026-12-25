@@ -1,0 +1,30 @@
+# Local development database only: PostgreSQL 16 on localhost:5432.
+#
+#   docker compose -f docker-compose.dev.yml up -d      # start
+#   docker compose -f docker-compose.dev.yml down       # stop (add -v to delete data)
+#
+# The credentials match the `dev` Spring profile defaults (database, user and password are all
+# `auctora`), so `mvn spring-boot:run` connects with no extra configuration.
+# If port 5432 is taken, set AUCTORA_DEV_DB_PORT and point SPRING_DATASOURCE_URL at it.
+name: auctora-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: auctora
+      POSTGRES_USER: auctora
+      POSTGRES_PASSWORD: auctora
+    ports:
+      - "${AUCTORA_DEV_DB_PORT:-5432}:5432"
+    volumes:
+      - auctora-dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auctora -d auctora"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  auctora-dev-pgdata:

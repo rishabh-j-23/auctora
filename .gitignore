@@ -1,0 +1,25 @@
+# Build output
+backend/target/
+frontend/dist/
+frontend/node_modules/
+*.class
+*.jar
+*.war
+
+# Local runtime state (logs, legacy H2 data files)
+backend/data/
+data/
+*.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and OS files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.swp
