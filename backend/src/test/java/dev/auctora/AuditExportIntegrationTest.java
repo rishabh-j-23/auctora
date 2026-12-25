@@ -59,7 +59,7 @@ class AuditExportIntegrationTest {
     private void configureExport(String url) {
         settings.update(new InstanceSettingsService.SettingsUpdate(
                 null, null, null, null, null, null, null, null, null, null, null,
-                url, url.isBlank() ? "" : SECRET, null, null, 10), "test");
+                url, url.isBlank() ? "" : SECRET, null, null, 10, null, null), "test");
     }
 
     @Test

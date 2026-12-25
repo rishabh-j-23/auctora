@@ -57,12 +57,6 @@ auctora:
     name-claim: ${AUCTORA_OIDC_NAME_CLAIM:name}
     auto-provision: ${AUCTORA_OIDC_AUTO_PROVISION:true}
     login-label: ${AUCTORA_OIDC_LOGIN_LABEL:Sign in with SSO}
-  oauth:
-    redirect-uri: ${AUCTORA_OAUTH_REDIRECT_URI:}
-    state-ttl-seconds: ${AUCTORA_OAUTH_STATE_TTL_SECONDS:600}
-    # No bundled provider presets. Register any provider with AUCTORA_OAUTH_<NAME>_CLIENT_ID,
-    # _CLIENT_SECRET, _AUTHORIZE_URL, _TOKEN_URL (plus optional _SCOPES/_USER_INFO_URL/_REVOKE_URL).
-    providers: {}
   audit-export:
     url: ${AUCTORA_AUDIT_EXPORT_URL:}
     secret: ${AUCTORA_AUDIT_EXPORT_SECRET:}

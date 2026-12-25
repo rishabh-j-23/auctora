@@ -190,8 +190,24 @@ class AuctoraClient:
     def update_settings(self, update: dict[str, Any]) -> dict[str, Any]:
         return self.request("PUT", "/api/settings", body=update)
 
-    def oauth_providers(self) -> list[str]:
+    def oauth_providers(self) -> list[dict[str, Any]]:
         return self.request("GET", "/api/oauth/providers")
+
+    def upsert_oauth_provider(self, name: str, *, client_id: str, authorize_url: str,
+                              token_url: str, client_secret: str | None = None,
+                              scopes: str | None = None, user_info_url: str | None = None,
+                              revoke_url: str | None = None, api_base_url: str | None = None,
+                              enabled: bool | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"clientId": client_id, "authorizeUrl": authorize_url, "tokenUrl": token_url}
+        for key, value in (("clientSecret", client_secret), ("scopes", scopes),
+                           ("userInfoUrl", user_info_url), ("revokeUrl", revoke_url),
+                           ("apiBaseUrl", api_base_url), ("enabled", enabled)):
+            if value is not None:
+                body[key] = value
+        return self.request("PUT", f"/api/oauth/providers/{name}", body=body)
+
+    def delete_oauth_provider(self, name: str) -> dict[str, Any]:
+        return self.request("DELETE", f"/api/oauth/providers/{name}")
 
     def list_oauth_connections(self, workspace_id: str) -> list[dict[str, Any]]:
         return self.request("GET", f"/api/workspaces/{workspace_id}/oauth")

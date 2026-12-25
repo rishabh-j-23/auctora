@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.ApiException;
 import dev.auctora.common.Ids;
+import dev.auctora.config.InstanceSettingsService;
 import dev.auctora.config.TenantContext;
 import dev.auctora.service.AuditService;
 import dev.auctora.service.CredentialService;
@@ -31,18 +32,18 @@ public class OAuthBroker {
     private static final long REFRESH_SKEW_SECONDS = 60;
 
     private final OAuthConnectorRegistry registry;
-    private final OAuthProperties properties;
+    private final InstanceSettingsService settings;
     private final CredentialService credentials;
     private final AuditService audit;
     private final JdbcClient jdbc;
     private final JdbcClient bootstrap;
     private final ObjectMapper mapper;
 
-    public OAuthBroker(OAuthConnectorRegistry registry, OAuthProperties properties,
+    public OAuthBroker(OAuthConnectorRegistry registry, InstanceSettingsService settings,
                        CredentialService credentials, AuditService audit, JdbcClient jdbc,
                        @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap, ObjectMapper mapper) {
         this.registry = registry;
-        this.properties = properties;
+        this.settings = settings;
         this.credentials = credentials;
         this.audit = audit;
         this.jdbc = jdbc;
@@ -56,11 +57,12 @@ public class OAuthBroker {
         String verifier = randomBase64(48);
         String challenge = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(dev.auctora.service.CryptoService.sha256(verifier.getBytes(StandardCharsets.US_ASCII)));
-        String redirectUri = properties.getRedirectUri().isBlank()
+        InstanceSettingsService.Config config = settings.get();
+        String redirectUri = config.oauthRedirectUri().isBlank()
                 ? requestBaseUrl.replaceAll("/+$", "") + "/api/oauth/callback"
-                : properties.getRedirectUri();
+                : config.oauthRedirectUri();
         OffsetDateTime now = Ids.now();
-        OffsetDateTime expiresAt = now.plusSeconds(properties.getStateTtlSeconds());
+        OffsetDateTime expiresAt = now.plusSeconds(config.oauthStateTtlSeconds());
         jdbc.sql("""
                         INSERT INTO oauth_pending_connections
                             (workspace_id, user_id, provider, state, code_verifier, redirect_uri, created_at, expires_at)

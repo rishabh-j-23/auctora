@@ -31,6 +31,33 @@ export interface InstanceSettings {
   auditExportIntervalSeconds: number
   auditExportInitialDelaySeconds: number
   auditExportBatchSize: number
+  oauthRedirectUri: string
+  oauthStateTtlSeconds: number
+}
+
+export interface OAuthProviderView {
+  name: string
+  clientId: string
+  scopes: string
+  authorizeUrl: string
+  tokenUrl: string
+  userInfoUrl: string
+  revokeUrl: string
+  apiBaseUrl: string
+  enabled: boolean
+  updatedAt: string
+}
+
+export interface OAuthProviderInput {
+  clientId: string
+  clientSecret?: string
+  scopes?: string
+  authorizeUrl: string
+  tokenUrl: string
+  userInfoUrl?: string
+  revokeUrl?: string
+  apiBaseUrl?: string
+  enabled?: boolean
 }
 
 export type SettingsUpdate = Partial<Omit<InstanceSettings, 'auditExportSecretConfigured'>> & {
@@ -450,8 +477,16 @@ export class AuctoraClient {
     return this.request('PUT', '/api/settings', { body: update })
   }
 
-  oauthProviders(): Promise<string[]> {
+  oauthProviders(): Promise<OAuthProviderView[]> {
     return this.request('GET', '/api/oauth/providers')
+  }
+
+  upsertOAuthProvider(name: string, input: OAuthProviderInput): Promise<OAuthProviderView> {
+    return this.request('PUT', `/api/oauth/providers/${name}`, { body: input })
+  }
+
+  deleteOAuthProvider(name: string): Promise<{ deleted: boolean; name: string }> {
+    return this.request('DELETE', `/api/oauth/providers/${name}`)
   }
 
   listOAuthConnections(workspaceId: string): Promise<OAuthConnection[]> {

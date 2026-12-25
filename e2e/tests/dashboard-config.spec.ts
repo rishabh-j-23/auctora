@@ -31,7 +31,7 @@ test('dashboard exposes instance settings, OAuth connectors, copilot and shadow 
   await page.getByRole('link', { name: 'Settings' }).click()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Instance configuration' })).toBeVisible()
-  await expect(page.getByText('No OAuth providers are configured')).toBeVisible()
+  await expect(page.getByText(/No OAuth providers configured/)).toBeVisible()
 
   await page.getByLabel('Agent token TTL (s)').fill('120')
   await page.getByRole('button', { name: 'Save instance settings' }).click()

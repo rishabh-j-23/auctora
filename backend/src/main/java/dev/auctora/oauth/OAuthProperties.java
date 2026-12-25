@@ -1,36 +1,8 @@
 package dev.auctora.oauth;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
-import java.util.HashMap;
-import java.util.Map;
-
-/** Configuration for pluggable OAuth 2.0 authorization-code connectors (BYO OAuth app credentials). */
-@ConfigurationProperties(prefix = "auctora.oauth")
+/** Configuration holder for an OWNER-configured OAuth provider (loaded from DB, not env). */
 public class OAuthProperties {
-    /** Public callback URL; when blank it is derived from the incoming request. */
-    private String redirectUri = "";
-    private long stateTtlSeconds = 600;
-    private final Map<String, Provider> providers = new HashMap<>();
-
-    public String getRedirectUri() {
-        return redirectUri;
-    }
-
-    public void setRedirectUri(String redirectUri) {
-        this.redirectUri = redirectUri;
-    }
-
-    public long getStateTtlSeconds() {
-        return stateTtlSeconds;
-    }
-
-    public void setStateTtlSeconds(long stateTtlSeconds) {
-        this.stateTtlSeconds = stateTtlSeconds;
-    }
-
-    public Map<String, Provider> getProviders() {
-        return providers;
+    private OAuthProperties() {
     }
 
     public static class Provider {

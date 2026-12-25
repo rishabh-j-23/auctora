@@ -112,8 +112,8 @@ export default function SettingsPage() {
             </div>
           </Panel>
 
-          <InstanceSettingsPanel isAdmin={isAdmin} />
-          <OAuthPanel ws={ws} isAdmin={isAdmin} />
+          <InstanceSettingsPanel isOwner={workspace?.role === 'OWNER'} />
+          <OAuthPanel ws={ws} isAdmin={isAdmin} isOwner={workspace?.role === 'OWNER'} />
         </div>
 
         {/* Right column */}

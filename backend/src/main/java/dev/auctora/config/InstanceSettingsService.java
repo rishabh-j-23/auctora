@@ -72,10 +72,14 @@ public class InstanceSettingsService {
         int exportInterval = between(request.auditExportIntervalSeconds(), base.auditExportIntervalSeconds(), 10, 86_400, "auditExportIntervalSeconds");
         int exportInitialDelay = between(request.auditExportInitialDelaySeconds(), base.auditExportInitialDelaySeconds(), 0, 86_400, "auditExportInitialDelaySeconds");
         int exportBatch = between(request.auditExportBatchSize(), base.auditExportBatchSize(), 1, 1000, "auditExportBatchSize");
+        String oauthRedirectUri = request.oauthRedirectUri() == null
+                ? base.oauthRedirectUri() : request.oauthRedirectUri().trim();
+        int oauthStateTtl = between(request.oauthStateTtlSeconds(), base.oauthStateTtlSeconds(), 30, 3600, "oauthStateTtlSeconds");
 
         Config updated = new Config(tokenTtl, approvalTtl, maxDepth, dpop,
                 rateEnabled, window, authRate, exchangeRate, gatewayRate, apiRate,
-                maxBody, exportUrl, exportSecret, exportInterval, exportInitialDelay, exportBatch);
+                maxBody, exportUrl, exportSecret, exportInterval, exportInitialDelay, exportBatch,
+                oauthRedirectUri, oauthStateTtl);
         String json = toJson(updated);
         jdbc.sql("DELETE FROM instance_settings WHERE id = :id").param("id", ROW_ID).update();
         jdbc.sql("INSERT INTO instance_settings (id, config, updated_by, updated_at) VALUES (:id, :config, :by, :at)")
@@ -105,7 +109,8 @@ public class InstanceSettingsService {
                 c.rateLimitEnabled(), c.rateLimitWindowSeconds(), c.authPerMinute(), c.tokenExchangePerMinute(),
                 c.gatewayPerMinute(), c.apiPerMinute(), c.maxBodyBytes(), c.auditExportUrl(),
                 !c.auditExportSecret().isBlank(), c.auditExportIntervalSeconds(),
-                c.auditExportInitialDelaySeconds(), c.auditExportBatchSize());
+                c.auditExportInitialDelaySeconds(), c.auditExportBatchSize(),
+                c.oauthRedirectUri(), c.oauthStateTtlSeconds());
     }
 
     private Config load() {
@@ -133,7 +138,7 @@ public class InstanceSettingsService {
                 r.isEnabled(), (int) r.getWindowSeconds(), r.getAuthPerMinute(), r.getTokenExchangePerMinute(),
                 r.getGatewayPerMinute(), r.getApiPerMinute(), req.getMaxBodyBytes(),
                 e.getUrl(), e.getSecret(), (int) e.getIntervalSeconds(), (int) e.getInitialDelaySeconds(),
-                e.getBatchSize());
+                e.getBatchSize(), "", 600);
     }
 
     private String toJson(Config c) {
@@ -168,7 +173,8 @@ public class InstanceSettingsService {
             boolean rateLimitEnabled, int rateLimitWindowSeconds, int authPerMinute,
             int tokenExchangePerMinute, int gatewayPerMinute, int apiPerMinute, int maxBodyBytes,
             String auditExportUrl, String auditExportSecret, int auditExportIntervalSeconds,
-            int auditExportInitialDelaySeconds, int auditExportBatchSize) {
+            int auditExportInitialDelaySeconds, int auditExportBatchSize,
+            String oauthRedirectUri, int oauthStateTtlSeconds) {
     }
 
     /** Public API/DTO: never exposes the audit-export secret. */
@@ -177,7 +183,8 @@ public class InstanceSettingsService {
             boolean rateLimitEnabled, int rateLimitWindowSeconds, int authPerMinute,
             int tokenExchangePerMinute, int gatewayPerMinute, int apiPerMinute, int maxBodyBytes,
             String auditExportUrl, boolean auditExportSecretConfigured, int auditExportIntervalSeconds,
-            int auditExportInitialDelaySeconds, int auditExportBatchSize) {
+            int auditExportInitialDelaySeconds, int auditExportBatchSize,
+            String oauthRedirectUri, int oauthStateTtlSeconds) {
     }
 
     public record SettingsUpdate(
@@ -185,6 +192,7 @@ public class InstanceSettingsService {
             Boolean rateLimitEnabled, Integer rateLimitWindowSeconds, Integer authPerMinute,
             Integer tokenExchangePerMinute, Integer gatewayPerMinute, Integer apiPerMinute, Integer maxBodyBytes,
             String auditExportUrl, String auditExportSecret, Integer auditExportIntervalSeconds,
-            Integer auditExportInitialDelaySeconds, Integer auditExportBatchSize) {
+            Integer auditExportInitialDelaySeconds, Integer auditExportBatchSize,
+            String oauthRedirectUri, Integer oauthStateTtlSeconds) {
     }
 }

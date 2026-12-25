@@ -11,8 +11,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -25,6 +23,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -75,17 +74,12 @@ class OAuthConnectorIntegrationTest {
         }
     }
 
-    @DynamicPropertySource
-    static void providerProperties(DynamicPropertyRegistry registry) {
-        String base = "http://127.0.0.1:" + MOCK_PROVIDER.getAddress().getPort();
-        registry.add("auctora.oauth.providers.github.client-id", () -> "test-client");
-        registry.add("auctora.oauth.providers.github.client-secret", () -> "test-secret");
-        registry.add("auctora.oauth.providers.github.authorize-url", () -> base + "/authorize");
-        registry.add("auctora.oauth.providers.github.token-url", () -> base + "/token");
-        registry.add("auctora.oauth.providers.github.user-info-url", () -> base + "/user");
-        registry.add("auctora.oauth.providers.github.revoke-url", () -> base + "/revoke");
-        registry.add("auctora.oauth.redirect-uri", () -> "http://localhost/api/oauth/callback");
-    }
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("bootstrapJdbcClient")
+    private org.springframework.jdbc.core.simple.JdbcClient bootstrap;
+
+    @Autowired
+    private dev.auctora.config.InstanceSettingsService settings;
 
     @Autowired
     private MockMvc mockMvc;
@@ -108,6 +102,26 @@ class OAuthConnectorIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String human = mapper.readTree(signup).get("token").asText();
         String ws = mapper.readTree(signup).get("activeWorkspaceId").asText();
+        String email = mapper.readTree(signup).get("user").get("email").asText();
+        // OWNER configures OAuth providers and the callback URL through the dashboard API.
+        bootstrap.sql("UPDATE memberships SET role = 'OWNER' WHERE user_id = (SELECT id FROM users WHERE email = :email)")
+                .param("email", email).update();
+        String base = "http://127.0.0.1:" + MOCK_PROVIDER.getAddress().getPort();
+        MvcResult configured = mockMvc.perform(put("/api/oauth/providers/github")
+                        .header("Authorization", "Bearer " + human)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "clientId", "test-client", "clientSecret", "test-secret", "scopes", "read:user",
+                                "authorizeUrl", base + "/authorize", "tokenUrl", base + "/token",
+                                "userInfoUrl", base + "/user", "revokeUrl", base + "/revoke"))))
+                .andReturn();
+        assertThat(configured.getResponse().getStatus()).isEqualTo(200);
+        assertThat(mockMvc.perform(put("/api/settings")
+                        .header("Authorization", "Bearer " + human)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"oauthRedirectUri\":\"http://localhost/api/oauth/callback\"}"))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        try {
 
         MvcResult started = mockMvc.perform(post("/api/workspaces/" + ws + "/oauth/github/start")
                         .header("Authorization", "Bearer " + human))
@@ -171,5 +185,10 @@ class OAuthConnectorIntegrationTest {
         assertThat(mockMvc.perform(get("/api/workspaces/" + ws + "/oauth")
                         .header("Authorization", "Bearer " + human)).andReturn().getResponse().getContentAsString())
                 .isEqualTo("[]");
+        } finally {
+            mockMvc.perform(delete("/api/oauth/providers/github")
+                    .header("Authorization", "Bearer " + human)).andReturn();
+            settings.resetToEnvironment();
+        }
     }
 }

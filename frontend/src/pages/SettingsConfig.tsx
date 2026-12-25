@@ -6,7 +6,7 @@ import { client, errorMessage } from '../lib/api'
 import { Alert, Badge, Button, Panel, Skeleton } from '../components/ui'
 
 /** Instance-level runtime settings editable from the dashboard (env vars provide initial defaults). */
-export function InstanceSettingsPanel({ isAdmin }: { isAdmin: boolean }) {
+export function InstanceSettingsPanel({ isOwner }: { isOwner: boolean }) {
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -14,7 +14,7 @@ export function InstanceSettingsPanel({ isAdmin }: { isAdmin: boolean }) {
   const query = useQuery({
     queryKey: ['instance-settings'],
     queryFn: () => client().getSettings(),
-    enabled: isAdmin,
+    enabled: isOwner,
   })
 
   const save = useMutation({
@@ -32,17 +32,17 @@ export function InstanceSettingsPanel({ isAdmin }: { isAdmin: boolean }) {
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <SlidersHorizontal className="h-4 w-4 text-amber-300" />
         <h2 className="text-sm font-semibold text-white">Instance configuration</h2>
-        {isAdmin ? <Badge tone="mint" dot>Admin</Badge> : <Badge tone="zinc">Admin only</Badge>}
+        {isOwner ? <Badge tone="mint" dot>OWNER</Badge> : <Badge tone="zinc">OWNER only</Badge>}
       </div>
       <p className="mb-4 max-w-2xl text-[13px] leading-relaxed text-slate-400">
         Runtime limits, TTLs, DPoP and audit-export settings are stored in the database and take effect immediately.
         Deployment secrets (JWT signing key, master key, DB password), Spring profile, CORS origins and PostgreSQL
         RLS remain environment-only and require a restart.
       </p>
-      {!isAdmin && <Alert tone="amber">Only workspace admins can view or change instance configuration.</Alert>}
-      {isAdmin && query.isLoading && <div className="space-y-3"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>}
-      {isAdmin && query.error && <Alert tone="rose">{errorMessage(query.error)}</Alert>}
-      {isAdmin && query.data && (
+      {!isOwner && <Alert tone="amber">Only an OWNER can view or change instance configuration.</Alert>}
+      {isOwner && query.isLoading && <div className="space-y-3"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>}
+      {isOwner && query.error && <Alert tone="rose">{errorMessage(query.error)}</Alert>}
+      {isOwner && query.data && (
         <InstanceSettingsForm
           key={JSON.stringify(query.data)}
           initial={query.data}
@@ -81,6 +81,8 @@ function InstanceSettingsForm({
     auditExportSecret: '',
     auditExportIntervalSeconds: String(initial.auditExportIntervalSeconds),
     auditExportBatchSize: String(initial.auditExportBatchSize),
+    oauthRedirectUri: initial.oauthRedirectUri,
+    oauthStateTtlSeconds: String(initial.oauthStateTtlSeconds),
   })
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -104,6 +106,8 @@ function InstanceSettingsForm({
       ...(form.auditExportSecret.trim() ? { auditExportSecret: form.auditExportSecret.trim() } : {}),
       auditExportIntervalSeconds: num(form.auditExportIntervalSeconds),
       auditExportBatchSize: num(form.auditExportBatchSize),
+      oauthRedirectUri: form.oauthRedirectUri.trim(),
+      oauthStateTtlSeconds: num(form.oauthStateTtlSeconds),
     })
   }
 
@@ -166,6 +170,18 @@ function InstanceSettingsForm({
         </div>
       </div>
 
+      <div className="border-t border-white/[0.06] pt-4">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">OAuth callback</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="cfg-oauth-redirect">Redirect URI (empty = derived from request)</label>
+            <input id="cfg-oauth-redirect" className="input font-mono text-[13px]" placeholder="https://your-host/api/oauth/callback"
+              value={form.oauthRedirectUri} disabled={saving} onChange={(e) => set('oauthRedirectUri', e.target.value)} />
+          </div>
+          <NumberField id="cfg-oauth-state-ttl" label="State TTL (s)" value={form.oauthStateTtlSeconds} onChange={(v) => set('oauthStateTtlSeconds', v)} disabled={saving} />
+        </div>
+      </div>
+
       <div className="flex justify-end">
         <Button variant="primary" loading={saving} onClick={submit}>
           <Save className="h-4 w-4" /> Save instance settings
@@ -191,20 +207,51 @@ function NumberField({ id, label, value, onChange, disabled }: {
   )
 }
 
-/** OAuth connector management for configured providers (BYO OAuth apps). */
-export function OAuthPanel({ ws, isAdmin }: { ws: string; isAdmin: boolean }) {
+/** OWNER-managed OAuth provider configuration and workspace connections. */
+export function OAuthPanel({ ws, isAdmin, isOwner }: { ws: string; isAdmin: boolean; isOwner: boolean }) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
+  const [authorizeUrl, setAuthorizeUrl] = useState('')
+  const [tokenUrl, setTokenUrl] = useState('')
+  const [userInfoUrl, setUserInfoUrl] = useState('')
+  const [scopes, setScopes] = useState('')
 
   const providers = useQuery({
     queryKey: ['oauth-providers'],
     queryFn: () => client().oauthProviders(),
+    enabled: isOwner,
   })
   const connections = useQuery({
     queryKey: ['oauth-connections', ws],
     queryFn: () => client().listOAuthConnections(ws),
   })
 
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['oauth-providers'] })
+    void queryClient.invalidateQueries({ queryKey: ['oauth-connections', ws] })
+  }
+  const saveProvider = useMutation({
+    mutationFn: () => client().upsertOAuthProvider(name.trim(), {
+      clientId: clientId.trim(),
+      clientSecret: clientSecret.trim() || undefined,
+      scopes: scopes.trim() || undefined,
+      authorizeUrl: authorizeUrl.trim(),
+      tokenUrl: tokenUrl.trim(),
+      userInfoUrl: userInfoUrl.trim() || undefined,
+    }),
+    onMutate: () => setError(null),
+    onSuccess: () => { setName(''); setClientId(''); setClientSecret(''); setAuthorizeUrl(''); setTokenUrl(''); setUserInfoUrl(''); setScopes(''); invalidate() },
+    onError: (err) => setError(errorMessage(err)),
+  })
+  const deleteProvider = useMutation({
+    mutationFn: (provider: string) => client().deleteOAuthProvider(provider),
+    onMutate: () => setError(null),
+    onSuccess: invalidate,
+    onError: (err) => setError(errorMessage(err)),
+  })
   const start = useMutation({
     mutationFn: (provider: string) => client().startOAuth(ws, provider),
     onMutate: () => setError(null),
@@ -225,26 +272,83 @@ export function OAuthPanel({ ws, isAdmin }: { ws: string; isAdmin: boolean }) {
         <h2 className="text-sm font-semibold text-white">OAuth connectors</h2>
       </div>
       <p className="mb-4 max-w-2xl text-[13px] leading-relaxed text-slate-400">
-        Connect a provider with your own OAuth app to broker third-party access tokens server-side. Refresh tokens are
-        encrypted in this workspace&apos;s vault and never exposed to the browser or audit log.
+        An OWNER registers OAuth providers with your own app credentials; no provider presets are bundled.
+        Refresh tokens are encrypted in this workspace&apos;s vault and never exposed to the browser or audit log.
       </p>
       {error && <div className="mb-3"><Alert tone="rose">{error}</Alert></div>}
-      {providers.isLoading && <Skeleton className="h-10" />}
-      {providers.data?.length === 0 && (
-        <Alert tone="amber">No OAuth providers are configured on this deployment. Set AUCTORA_OAUTH_&lt;PROVIDER&gt;_CLIENT_ID and _CLIENT_SECRET to enable GitHub or Google.</Alert>
+      {isOwner && providers.isLoading && <Skeleton className="h-10" />}
+      {isOwner && providers.data?.length === 0 && (
+        <Alert tone="amber">No OAuth providers configured yet. Add one below with your own OAuth app credentials and endpoints.</Alert>
       )}
       {(providers.data ?? []).map((provider) => (
-        <div key={provider} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5">
+        <div key={provider.name} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-300" />
-            <span className="text-[13px] font-medium capitalize text-slate-100">{provider}</span>
+            <div>
+              <div className="text-[13px] font-medium text-slate-100">{provider.name}</div>
+              <div className="text-[11px] text-slate-500">{provider.clientId} · {provider.scopes || 'default scopes'}</div>
+            </div>
           </div>
-          <Button size="sm" variant="secondary" loading={start.isPending && start.variables === provider}
-            disabled={!isAdmin} onClick={() => start.mutate(provider)}>
-            Connect
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" loading={start.isPending && start.variables === provider.name}
+              disabled={!isAdmin} onClick={() => start.mutate(provider.name)}>
+              Connect
+            </Button>
+            {isOwner && (
+              <Button size="sm" variant="danger" loading={deleteProvider.isPending && deleteProvider.variables === provider.name}
+                onClick={() => deleteProvider.mutate(provider.name)}>
+                Delete
+              </Button>
+            )}
+          </div>
         </div>
       ))}
+
+      {isOwner && (
+        <div className="mt-4 border-t border-white/[0.06] pt-4">
+          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+            <Save className="h-3.5 w-3.5" /> Register OAuth provider (OWNER)
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="oauth-name">Provider name</label>
+              <input id="oauth-name" className="input font-mono text-[13px]" placeholder="github" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="oauth-client-id">Client ID</label>
+              <input id="oauth-client-id" className="input font-mono text-[13px]" value={clientId} onChange={(e) => setClientId(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="oauth-client-secret">Client secret (write-only)</label>
+              <input id="oauth-client-secret" type="password" className="input" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="oauth-scopes">Scopes</label>
+              <input id="oauth-scopes" className="input font-mono text-[13px]" placeholder="read:user" value={scopes} onChange={(e) => setScopes(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="oauth-authorize">Authorize URL (HTTPS)</label>
+              <input id="oauth-authorize" className="input font-mono text-[12px]" placeholder="https://provider.example/authorize" value={authorizeUrl} onChange={(e) => setAuthorizeUrl(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="oauth-token">Token URL (HTTPS)</label>
+              <input id="oauth-token" className="input font-mono text-[12px]" placeholder="https://provider.example/token" value={tokenUrl} onChange={(e) => setTokenUrl(e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="oauth-userinfo">User info URL (optional)</label>
+              <input id="oauth-userinfo" className="input font-mono text-[12px]" placeholder="https://provider.example/user" value={userInfoUrl} onChange={(e) => setUserInfoUrl(e.target.value)} />
+            </div>
+          </div>
+          <div className="mt-3 flex justify-end">
+            <Button size="sm" variant="primary" loading={saveProvider.isPending}
+              disabled={!name.trim() || !clientId.trim() || !authorizeUrl.trim() || !tokenUrl.trim()}
+              onClick={() => saveProvider.mutate()}>
+              Save provider
+            </Button>
+          </div>
+        </div>
+      )}
+
       {(connections.data ?? []).length > 0 && (
         <div className="mt-4 border-t border-white/[0.06] pt-4">
           <div className="label">Connected accounts</div>

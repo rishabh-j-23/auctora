@@ -155,6 +155,12 @@ and documentation updates.
 - No bundled OAuth provider presets (GitHub/Google URLs/scopes removed): any provider is registered by
   operators via `AUCTORA_OAUTH_<NAME>_*` variables.
 
+### M4.3 — OWNER-managed OAuth providers ✅ done
+- Removed remaining `AUCTORA_OAUTH_*` environment configuration; OAuth providers (client ID, encrypted
+  client secret, authorize/token/user-info/revoke URLs, scopes) and the callback URL/state TTL are stored
+  in `oauth_providers` (`V15`) / `instance_settings` and managed by the OWNER in Settings → OAuth connectors.
+- No bundled provider presets; non-OWNERs get 403 on provider configuration.
+
 ### M4.2b — Blank-slate workspaces and user-defined tools (next)
 Signup currently seeds a demo workspace (agent, 4 built-in tools, demo credential, default policy, sample
 SaaS data), and tool creation is not exposed as an API. Making every workspace configuration user-supplied

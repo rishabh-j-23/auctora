@@ -4,40 +4,44 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.ApiException;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** Resolves configured OAuth providers by name; all connector URLs/credentials are BYO config. */
+/** Resolves OWNER-configured OAuth providers from the database (no bundled presets). */
 @Service
 public class OAuthConnectorRegistry {
-    private final OAuthProperties properties;
+    private final OAuthProviderConfigService configService;
     private final ObjectMapper mapper;
-    private final Map<String, OAuthConnector> connectors = new ConcurrentHashMap<>();
 
-    public OAuthConnectorRegistry(OAuthProperties properties, ObjectMapper mapper) {
-        this.properties = properties;
+    public OAuthConnectorRegistry(OAuthProviderConfigService configService, ObjectMapper mapper) {
+        this.configService = configService;
         this.mapper = mapper;
-        properties.getProviders().forEach((name, config) -> {
-            if (isConfigured(config)) {
-                connectors.put(normalize(name), new HttpOAuthConnector(normalize(name), config, mapper));
-            }
-        });
     }
 
     public OAuthConnector require(String provider) {
         String key = normalize(provider);
-        OAuthConnector connector = connectors.get(key);
-        if (connector == null) {
-            throw ApiException.badRequest("oauth_not_configured",
-                    "OAuth provider '" + key + "' is not configured (set AUCTORA_OAUTH_"
-                            + key.toUpperCase(Locale.ROOT) + "_CLIENT_ID / _CLIENT_SECRET).");
-        }
-        return connector;
+        var row = configService.find(key)
+                .orElseThrow(() -> ApiException.badRequest("oauth_not_configured",
+                        "OAuth provider '" + key + "' is not configured. An OWNER can add it in Settings."));
+        OAuthProperties.Provider cfg = new OAuthProperties.Provider();
+        cfg.setClientId(row.clientId());
+        cfg.setClientSecret(row.clientSecret());
+        cfg.setScopes(row.scopes());
+        cfg.setAuthorizeUrl(row.authorizeUrl());
+        cfg.setTokenUrl(row.tokenUrl());
+        cfg.setUserInfoUrl(row.userInfoUrl());
+        cfg.setRevokeUrl(row.revokeUrl());
+        cfg.setApiBaseUrl(row.apiBaseUrl());
+        return new HttpOAuthConnector(key, cfg, mapper);
     }
 
     public Map<String, OAuthConnector> all() {
-        return connectors;
+        Map<String, OAuthConnector> out = new LinkedHashMap<>();
+        for (var row : configService.all()) {
+            out.put(row.name(), require(row.name()));
+        }
+        return out;
     }
 
     public static String normalize(String provider) {
@@ -45,13 +49,5 @@ public class OAuthConnectorRegistry {
             throw ApiException.badRequest("invalid_oauth_provider", "Invalid OAuth provider name.");
         }
         return provider.toLowerCase(Locale.ROOT);
-    }
-
-    private static boolean isConfigured(OAuthProperties.Provider config) {
-        return config != null
-                && !config.getClientId().isBlank()
-                && !config.getClientSecret().isBlank()
-                && !config.getAuthorizeUrl().isBlank()
-                && !config.getTokenUrl().isBlank();
     }
 }

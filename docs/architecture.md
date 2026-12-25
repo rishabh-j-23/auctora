@@ -128,8 +128,9 @@ stateless human JWT used by local login; `/api/public/auth-options` gates the SS
 
 ### OAuth connectors and refresh-token broker (M3.5)
 
-`dev.auctora.oauth` implements pluggable OAuth 2.0 authorization-code + PKCE (S256) connectors driven by
-BYO provider credentials (`auctora.oauth.providers.<name>.*`; GitHub and Google presets). `POST
+`dev.auctora.oauth` implements pluggable OAuth 2.0 authorization-code + PKCE (S256) connectors configured
+exclusively by the OWNER in Settings (`oauth_providers`, `V15`, client secrets encrypted with the master key;
+no bundled presets or env configuration). `POST
 /api/workspaces/{ws}/oauth/{provider}/start` creates single-use state in `oauth_pending_connections`
 (10-minute TTL); public `GET /api/oauth/callback` exchanges the code, encrypts the token pair under the
 credential's derived key as an `OAUTH2` credential (masked hint, no token material in audit), and redirects

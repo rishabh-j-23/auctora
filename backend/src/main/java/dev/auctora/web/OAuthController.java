@@ -1,8 +1,10 @@
 package dev.auctora.web;
 
 import dev.auctora.config.AuthUser;
+import dev.auctora.config.InstanceSettingsService;
 import dev.auctora.oauth.OAuthBroker;
 import dev.auctora.oauth.OAuthConnectorRegistry;
+import dev.auctora.oauth.OAuthProviderConfigService;
 import dev.auctora.service.AccessService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,21 +29,41 @@ import java.util.Map;
 public class OAuthController {
     private final OAuthBroker broker;
     private final OAuthConnectorRegistry registry;
+    private final OAuthProviderConfigService providerConfig;
     private final AccessService access;
     private final dev.auctora.service.CredentialService credentials;
 
-    public OAuthController(OAuthBroker broker, OAuthConnectorRegistry registry, AccessService access,
+    public OAuthController(OAuthBroker broker, OAuthConnectorRegistry registry,
+                           OAuthProviderConfigService providerConfig, AccessService access,
                            dev.auctora.service.CredentialService credentials) {
         this.broker = broker;
         this.registry = registry;
+        this.providerConfig = providerConfig;
         this.access = access;
         this.credentials = credentials;
     }
 
-    /** Configured OAuth providers available in this deployment (no secrets exposed). */
+    /** Configured OAuth providers (no secrets exposed); OWNER can add/update/delete providers. */
     @GetMapping("/oauth/providers")
-    public java.util.List<String> providers() {
-        return registry.all().keySet().stream().sorted().toList();
+    public java.util.List<Map<String, Object>> providers(@AuthenticationPrincipal AuthUser user) {
+        access.requireInstanceAdmin(user.id());
+        return providerConfig.list();
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/oauth/providers/{name}")
+    public Map<String, Object> upsertProvider(@AuthenticationPrincipal AuthUser user,
+                                              @PathVariable String name,
+                                              @RequestBody OAuthProviderConfigService.ProviderInput request) {
+        access.requireInstanceAdmin(user.id());
+        return providerConfig.upsert(name, request);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/oauth/providers/{name}")
+    public Map<String, Object> deleteProvider(@AuthenticationPrincipal AuthUser user,
+                                              @PathVariable String name) {
+        access.requireInstanceAdmin(user.id());
+        providerConfig.delete(name);
+        return Map.of("deleted", true, "name", OAuthConnectorRegistry.normalize(name));
     }
 
     @PostMapping("/workspaces/{workspaceId}/oauth/{provider}/start")
