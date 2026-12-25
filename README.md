@@ -379,6 +379,9 @@ not match. Full syntax, precedence and the daily `maxActionsPerDay` / `maxDailyA
   honored only when `AUCTORA_TRUST_PROXY_HEADERS=true` behind a trusted reverse proxy.
 - Workspace secrets are AES-256-GCM encrypted at rest with per-record derived keys
   (`HKDF`-style HMAC-SHA256 derivation from `AUCTORA_MASTER_KEY`).
+- Optional DPoP sender-constraining (`AUCTORA_DPOP_ENABLED=true`): agent token exchange requires an ES256
+  `DPoP` proof and binds the JWK thumbprint into `dpop_jkt`; every gateway call requires a fresh proof with
+  matching `htm`, `htu`, `ath` and key, so a stolen bearer token cannot be replayed from another host.
 - Audit events record metadata (credential id, tool, approval id), never secret values; the JUnit integration
   tests and the Playwright E2E suite assert raw credentials, agent secrets and agent tokens never appear.
 - Startup checks warn loudly on development secrets in `dev` and fail fast in `prod` (or with
@@ -408,6 +411,7 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 | `AUCTORA_MAX_BODY_BYTES` | `262144` | Maximum JSON/form request body size (bytes); larger requests get `413 payload_too_large` |
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
+| `AUCTORA_DPOP_ENABLED` | `false` | Require ES256 DPoP proofs on agent token exchange and every `/gateway/**` call, binding tokens to `dpop_jkt` |
 | `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
 | `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |
 | `AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS` / `_INITIAL_DELAY_SECONDS` / `_BATCH_SIZE` | `300` / `60` / `500` | Push cadence and maximum events per batch |
@@ -422,7 +426,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 42 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
+make test            # fast checks: 43 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -431,7 +435,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 42 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 43 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```

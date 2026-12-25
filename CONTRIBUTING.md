@@ -41,7 +41,7 @@ entire pipeline. Live Playground chat and the LLM Intent Guard are BYOK features
 Run the same checks as CI (or use the project-level `Makefile`, `make help` lists all targets):
 
 ```bash
-make test            # 42 backend integration tests (in-memory H2) + frontend lint/build
+make test            # 43 backend integration tests (in-memory H2) + frontend lint/build
 make test-e2e        # full-stack Playwright + Docker Compose suite (prod image, PostgreSQL, browser)
 ```
 

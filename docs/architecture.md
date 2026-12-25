@@ -109,6 +109,12 @@ whose principal is `AuthUser(id, email, name)`, so controllers keep using `@Auth
 Public API endpoints skip bearer extraction (`publicEndpointAwareBearerTokenResolver`), so a stale or
 malformed `Authorization` header never turns login, signup or agent token exchange into a `401`.
 
+When `AUCTORA_DPOP_ENABLED=true`, `DpopService` verifies ES256 (P-256) RFC 9449-style `DPoP` proofs at
+token exchange and `DpopVerificationFilter` (installed after the gateway bearer filter) checks them on every
+`/gateway/**` call against the token's `dpop_jkt` thumbprint, `htm`, `htu`, `ath`, `iat` and single-use `jti`.
+The claim is named `dpop_jkt` rather than RFC 9449's `cnf.jkt` because Spring Security 6.5.1's
+`BearerTokenAuthenticationFilter` rejects `cnf.jkt`-bound bearer tokens before our DPoP filter can run.
+
 Gateway JWT failures happen in the resource-server filter; **revocation and disabled-agent checks still run
 against the database** in `ActionService.verifyAgentToken` after the filter chain, so they return
 `401 token_revoked`. The resource-server entry point is the only place that maps exceptions to JSON; it checks

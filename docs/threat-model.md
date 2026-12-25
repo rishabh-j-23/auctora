@@ -100,6 +100,9 @@ are out of scope. Rotation of `AUCTORA_MASTER_KEY` invalidates stored ciphertext
 - `clientSecret` values are stored only as SHA-256 hashes (tokens are high-entropy random values) and compared
   in constant time. Rotating a secret reveals the new value once and revokes existing tokens and pending
   approvals.
+- **M2.4:** with `AUCTORA_DPOP_ENABLED=true`, agent tokens are sender-constrained to an ES256 P-256 JWK
+  thumbprint (`dpop_jkt`) via fresh `DPoP` proofs (`htm`, `htu`, `ath`, `iat`, single-use `jti`), so a stolen
+  token cannot be replayed from a different key/host. The `jti` replay guard is in-memory (single JVM).
 
 **Residual risk:** human tokens are stateless bearer JWTs valid for 12 hours; there is no server-side session
 revocation list in the alpha. Logout is client-side only. A stolen human token remains usable until expiry.
@@ -272,7 +275,7 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
 
 ## 5. Security verification in this repository
 
-- `backend/src/test/java/dev/auctora/` contains 42 integration tests covering auth/tenant isolation/RBAC,
+- `backend/src/test/java/dev/auctora/` contains 43 integration tests covering auth/tenant isolation/RBAC,
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.

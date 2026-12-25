@@ -17,6 +17,7 @@ public class AppProperties {
     private boolean devCors = false;
     private boolean trustProxyHeaders = false;
     private boolean rlsEnabled = true;
+    private boolean dpopEnabled = false;
     private final RateLimit rateLimit = new RateLimit();
     private final Request request = new Request();
     private final AuditExport auditExport = new AuditExport();
@@ -86,6 +87,15 @@ public class AppProperties {
 
     public void setRlsEnabled(boolean rlsEnabled) {
         this.rlsEnabled = rlsEnabled;
+    }
+
+    /** When true, agent token exchange and gateway calls require a valid DPoP proof bound to cnf.jkt. */
+    public boolean isDpopEnabled() {
+        return dpopEnabled;
+    }
+
+    public void setDpopEnabled(boolean dpopEnabled) {
+        this.dpopEnabled = dpopEnabled;
     }
 
     public RateLimit getRateLimit() {

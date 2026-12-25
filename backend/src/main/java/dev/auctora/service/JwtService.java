@@ -64,6 +64,12 @@ public class JwtService {
 
     public String issueAgentToken(String agentId, String agentName, String workspaceId, String userId,
                                   String familyId, String intentId, String jti, Instant expiresAt) {
+        return issueAgentToken(agentId, agentName, workspaceId, userId, familyId, intentId, jti, expiresAt, null);
+    }
+
+    /** When {@code dpopJkt} is set, the agent token is sender-constrained to that key thumbprint. */
+    public String issueAgentToken(String agentId, String agentName, String workspaceId, String userId,
+                                  String familyId, String intentId, String jti, Instant expiresAt, String dpopJkt) {
         Instant now = Instant.now();
         JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
@@ -79,6 +85,11 @@ public class JwtService {
                 .expirationTime(Date.from(expiresAt));
         if (intentId != null) {
             builder.claim("intent_id", intentId);
+        }
+        if (dpopJkt != null && !dpopJkt.isBlank()) {
+            // Named dpop_jkt rather than cnf.jkt: Spring Security 6.5's BearerTokenAuthenticationFilter
+            // rejects cnf.jkt bearer tokens before our DPoP validation filter can run.
+            builder.claim("dpop_jkt", dpopJkt);
         }
         return sign(builder.build());
     }

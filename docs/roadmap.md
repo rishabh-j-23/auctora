@@ -41,10 +41,14 @@ and documentation updates.
 - Exporter cursors are in-memory (single JVM); restarting replays from sequence 1 so an idempotent offsite
   sink can reconstruct the full trail.
 
-### M2.4 — Sender-constrained agent tokens (DPoP)
-- Optional DPoP proof validation for `/gateway/**`: bind access tokens to a client-generated key pair so
-  a stolen bearer token cannot be replayed from another host.
-- Client-side guidance for TS/Python agents; backwards-compatible disabled-by-default config for dev.
+### M2.4 — Sender-constrained agent tokens (DPoP) ✅ done
+- `AUCTORA_DPOP_ENABLED=true` requires an RFC 9449-style ES256 (P-256) `DPoP` proof on
+  `POST /api/v1/tokens` and on every `/gateway/**` call; the JWK thumbprint is bound into the agent
+  token's `dpop_jkt` claim and checked alongside `htm`, `htu`, `ath`, `iat` and single-use `jti`.
+- Named `dpop_jkt` instead of RFC 9449's `cnf.jkt` because Spring Security 6.5.1's
+  `BearerTokenAuthenticationFilter` rejects `cnf.jkt`-bound bearer tokens before the DPoP filter runs;
+  the sender-constraint semantics are otherwise identical.
+- Opt-in (default false) for backwards compatibility; proof `jti` replay guard is in-memory (single JVM).
 
 ### M2.5 — Supply-chain hardening
 - CycloneDX SBOM generated in CI and attached to releases.

@@ -37,6 +37,12 @@ public class TokenService {
 
     @Transactional
     public MintedToken mintForAgent(String workspaceId, String agentId, String userId, String intentId) {
+        return mintForAgent(workspaceId, agentId, userId, intentId, null);
+    }
+
+    @Transactional
+    public MintedToken mintForAgent(String workspaceId, String agentId, String userId, String intentId,
+                                    String dpopJkt) {
         AgentAuthRow agent = jdbc.sql("""
                         SELECT id, workspace_id, name, status FROM agents
                         WHERE workspace_id = :ws AND id = :agent
@@ -81,7 +87,7 @@ public class TokenService {
                 .update();
 
         String token = jwtService.issueAgentToken(agent.id(), agent.name(), workspaceId, userId, familyId,
-                intentId, jti, expiresAt.toInstant());
+                intentId, jti, expiresAt.toInstant(), dpopJkt);
         return new MintedToken(token, properties.getTokenTtlSeconds(), jti, familyId, agentId, intentId, expiresAt);
     }
 
@@ -124,6 +130,10 @@ public class TokenService {
      * External token exchange: client credentials + optional stated intent.
      */
     public TokenResponse exchange(String clientId, String clientSecret, String intentText) {
+        return exchange(clientId, clientSecret, intentText, null);
+    }
+
+    public TokenResponse exchange(String clientId, String clientSecret, String intentText, String dpopJkt) {
         if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {
             throw ApiException.badRequest("invalid_request", "clientId and clientSecret are required.");
         }
@@ -162,7 +172,7 @@ public class TokenService {
                     .param("at", Ids.now())
                     .update();
 
-            MintedToken minted = mintForAgent(agent.workspaceId(), agent.id(), agent.ownerUserId(), intentId);
+            MintedToken minted = mintForAgent(agent.workspaceId(), agent.id(), agent.ownerUserId(), intentId, dpopJkt);
 
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("agentId", agent.id());

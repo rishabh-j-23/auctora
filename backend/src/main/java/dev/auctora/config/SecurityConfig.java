@@ -3,6 +3,7 @@ package dev.auctora.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.service.JwtService;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -30,6 +31,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -80,7 +82,8 @@ public class SecurityConfig {
 
     @Bean
     @Order(1)
-    public SecurityFilterChain gatewaySecurityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    public SecurityFilterChain gatewaySecurityFilterChain(HttpSecurity http, JwtService jwtService,
+                                                           DpopVerificationFilter dpopFilter) throws Exception {
         http
                 .securityMatcher("/gateway/**")
                 .csrf(AbstractHttpConfigurer::disable)
@@ -89,6 +92,7 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
+                .addFilterAfter(dpopFilter, BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/gateway/**").permitAll()
                         // GET /gateway/mcp answers 405 Method Not Allowed and needs no token.
@@ -199,6 +203,8 @@ public class SecurityConfig {
      */
     private AuthenticationEntryPoint gatewayEntryPoint() {
         return (request, response, authException) -> {
+            org.slf4j.LoggerFactory.getLogger(SecurityConfig.class)
+                    .debug("Gateway authentication failed", authException);
             String error;
             String message;
             if (authException instanceof OAuth2AuthenticationException oauth) {
@@ -247,6 +253,14 @@ public class SecurityConfig {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(objectMapper.writeValueAsString(body));
+    }
+
+    /** DPoP verification runs only inside the gateway security chain, not as a global servlet filter. */
+    @Bean
+    public FilterRegistrationBean<DpopVerificationFilter> dpopFilterRegistration(DpopVerificationFilter filter) {
+        FilterRegistrationBean<DpopVerificationFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean
