@@ -68,7 +68,14 @@ and documentation updates.
   revocation through all token families it owns. Every gateway call validates the ancestor chain and emits
   `token.delegated` / `token.revoked` audit events (metadata only).
 
+### M3.2 — Policy Copilot (draft-only) ✅ done
+- `POST /api/workspaces/{ws}/policy/copilot` drafts a validated policy from natural language using the
+  workspace's BYOK LLM when configured or a deterministic heuristic otherwise (zero-key mode), dry-runs
+  representative tool calls and returns `{engine, description, draft, dryRun, notes}`.
+- Never writes to the database or emits audit events; a human reviews the dry-run and publishes deliberately
+  via `PUT /api/workspaces/{ws}/policy` (new immutable version).
+
 ### Remaining M3 work
-OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering, Policy Copilot,
-shadow mode, horizontal scaling with a shared EventBus and external tool state, TypeScript/Python SDKs and
+OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering, shadow mode,
+horizontal scaling with a shared EventBus and external tool state, TypeScript/Python SDKs and
 CLI, multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

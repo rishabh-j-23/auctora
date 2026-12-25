@@ -219,6 +219,10 @@ public class PolicyService {
         }
     }
 
+    public List<PolicyRule> validateDraftRules(String workspaceId, List<PolicyRule> rules) {
+        return validateAndNormalize(workspaceId, rules);
+    }
+
     private List<PolicyRule> validateAndNormalize(String workspaceId, List<PolicyRule> rules) {
         if (rules == null || rules.isEmpty()) {
             throw ApiException.badRequest("invalid_policy", "At least one rule is required.");

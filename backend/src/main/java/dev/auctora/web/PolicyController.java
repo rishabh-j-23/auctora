@@ -3,6 +3,7 @@ package dev.auctora.web;
 import dev.auctora.config.AuthUser;
 import dev.auctora.service.AccessService;
 import dev.auctora.service.AgentService;
+import dev.auctora.service.PolicyCopilotService;
 import dev.auctora.service.PolicyService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,13 +27,15 @@ public class PolicyController {
     private final AccessService accessService;
     private final AgentService agentService;
     private final dev.auctora.service.ToolService toolService;
+    private final PolicyCopilotService copilot;
 
     public PolicyController(PolicyService policyService, AccessService accessService, AgentService agentService,
-                            dev.auctora.service.ToolService toolService) {
+                            dev.auctora.service.ToolService toolService, PolicyCopilotService copilot) {
         this.policyService = policyService;
         this.accessService = accessService;
         this.agentService = agentService;
         this.toolService = toolService;
+        this.copilot = copilot;
     }
 
     @GetMapping("/policy")
@@ -105,6 +108,18 @@ public class PolicyController {
         }
         out.put("notes", notes);
         return out;
+    }
+
+    /** Drafts a validated policy from natural language with mandatory dry-runs; never saves or publishes. */
+    @PostMapping("/policy/copilot")
+    public PolicyCopilotService.Suggestion copilot(@AuthenticationPrincipal AuthUser user,
+                                                   @PathVariable String workspaceId,
+                                                   @RequestBody CopilotRequest request) {
+        accessService.requireAdmin(user.id(), workspaceId);
+        return copilot.suggest(workspaceId, request == null ? null : request.description());
+    }
+
+    public record CopilotRequest(String description) {
     }
 
     public record PolicyDraft(String name, Boolean requireIntentCheck, Integer maxActionsPerDay, Double maxDailyAmount,

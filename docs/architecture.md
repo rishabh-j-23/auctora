@@ -167,6 +167,9 @@ Guard treats as unaligned for write actions.
 ## 4. Gateway pipeline
 
 Both ingress formats converge on `ActionService.execute(claims, tool, arguments, scriptedIntent)`.
+Administrators can draft policy rules from natural language via `POST /api/workspaces/{ws}/policy/copilot`
+(`PolicyCopilotService`, M3.2): BYOK LLM when configured or a deterministic heuristic otherwise, always
+validated against the tool registry and dry-run on representative calls, never auto-published.
 
 | Step | Behaviour | Failure / outcome |
 | --- | --- | --- |
