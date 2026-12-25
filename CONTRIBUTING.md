@@ -41,7 +41,7 @@ entire pipeline. Live Playground chat and the LLM Intent Guard are BYOK features
 Run the same checks as CI (or use the project-level `Makefile`, `make help` lists all targets):
 
 ```bash
-make test            # 33 backend integration tests (in-memory H2) + frontend lint/build
+make test            # 38 backend integration tests (in-memory H2) + frontend lint/build
 make test-e2e        # full-stack Playwright + Docker Compose suite (prod image, PostgreSQL, browser)
 ```
 
@@ -115,6 +115,6 @@ docker build -t auctora:dev .
 ## Where to start
 
 - Issues labelled `good first issue` / `help wanted`.
-- Items explicitly out of M1 scope (see the roadmap section of the README) are good larger discussions — open an
+- Items listed as deferred in [docs/roadmap.md](docs/roadmap.md) are good larger discussions - open an
   issue to align on the design before writing code.
 - Docs improvements (examples, diagrams, clearer policy recipes) are always appreciated.

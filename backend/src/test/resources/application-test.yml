@@ -13,6 +13,10 @@ auctora:
   master-key: test-master-key-for-integration-tests-only-0123456789
   token-ttl-seconds: 900
   approval-ttl-seconds: 300
+  # Rate limiting is verified in HardeningIntegrationTest; disabled for the standard suite
+  # so many tests sharing one client IP cannot interfere with each other.
+  rate-limit:
+    enabled: false
 
 logging:
   level:

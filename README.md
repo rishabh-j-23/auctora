@@ -368,6 +368,11 @@ not match. Full syntax, precedence and the daily `maxActionsPerDay` / `maxDailyA
   privileged mutations (approvals, policy, agents, credentials, tools, LLM settings — admins only).
 - Public endpoints (`/api/auth/**`, `/api/v1/**`) ignore stale `Authorization` headers so a leftover token
   cannot break login or token exchange.
+- Edge hardening (`HardeningFilter`): fixed-window per-client rate limits on signup/login, token exchange,
+  `/api/**` and `/gateway/**` (`429 rate_limited` with `Retry-After` and `X-RateLimit-*`), a 256 KB request
+  body cap including chunked requests (`413 payload_too_large`), and strict security headers (CSP,
+  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`). `X-Forwarded-For` is
+  honored only when `AUCTORA_TRUST_PROXY_HEADERS=true` behind a trusted reverse proxy.
 - Workspace secrets are AES-256-GCM encrypted at rest with per-record derived keys
   (`HKDF`-style HMAC-SHA256 derivation from `AUCTORA_MASTER_KEY`).
 - Audit events record metadata (credential id, tool, approval id), never secret values; the JUnit integration
@@ -393,6 +398,11 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 | `AUCTORA_APPROVAL_TTL` | `300` | Pending approval lifetime (seconds) |
 | `AUCTORA_FRONTEND_ORIGIN` | dev: `http://localhost:5173`; prod: unset (same-origin) | CORS origin; in `prod` the only cross-origin origin allowed (`dev` additionally always allows the two Vite origins) |
 | `AUCTORA_REQUIRE_SECRETS` | `false` | `true` makes missing/weak secrets a startup failure in any profile (`prod` already enforces this) |
+| `AUCTORA_RATE_LIMIT_ENABLED` | `true` | Enable in-memory per-client rate limits (disabled in the `test` profile) |
+| `AUCTORA_RATE_LIMIT_WINDOW_SECONDS` | `60` | Fixed window for all rate-limit buckets |
+| `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `60` / `60` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
+| `AUCTORA_MAX_BODY_BYTES` | `262144` | Maximum JSON/form request body size (bytes); larger requests get `413 payload_too_large` |
+| `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 
 Rotating `AUCTORA_MASTER_KEY` invalidates existing stored ciphertexts (credentials and LLM keys must be
 re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
@@ -404,7 +414,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 33 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
+make test            # fast checks: 38 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -413,7 +423,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 33 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 38 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```
@@ -431,6 +441,8 @@ to run the same suite against an already-running server without touching Docker.
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build, a
 Docker image build, and the Playwright E2E job on every push and pull request.
+
+See [docs/roadmap.md](docs/roadmap.md) for M2 workstreams and deferred features.
 
 ---
 

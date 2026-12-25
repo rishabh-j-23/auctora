@@ -435,4 +435,5 @@ optional and used only with the `dev` profile.
 - The audit chain is per workspace (not global) and not anchored externally.
 - Lazy approval expiry means an expired approval is only marked `EXPIRED` when approvals are next read or
   decided.
-- No rate limiting in front of `/api/auth/*` or `/api/v1/tokens` yet (see [docs/threat-model.md](threat-model.md)).
+- Rate limiting and payload caps are in-memory and per-JVM (`HardeningFilter`); multi-replica deployments
+  need the same limits enforced globally at the reverse proxy. See [docs/threat-model.md](threat-model.md).

@@ -1,0 +1,51 @@
+# Auctora roadmap
+
+M1 (shipped) delivered the core delegated-authority layer: deterministic policy, Intent Guard, human
+approvals, credential broker, audit hash chain, REST + MCP gateway, React dashboard, multi-tenant
+PostgreSQL deployment, and automated JUnit + Playwright verification.
+
+M2's goal is to make Auctora **safe to expose to real agents and real tenants**, closing the residual
+risks recorded in [threat-model.md](threat-model.md) §4 and [architecture.md](architecture.md) §14.
+Workstreams are ordered by dependency; each one ships with JUnit tests, E2E coverage where applicable,
+and documentation updates.
+
+## M2 workstreams
+
+### M2.1 — Edge hardening (rate limits, payload limits, security headers) ✅ done
+- Per-client fixed-window rate limits on `/api/auth/**`, `/api/v1/tokens` and `/gateway/**`, returning
+  `429 rate_limited` with `Retry-After` and `X-RateLimit-*` headers.
+- Request body size cap on mutating API/gateway requests, returning `413 payload_too_large`.
+- Strict security response headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Content-Security-Policy`, `Permissions-Policy`) for the bundled SPA and API.
+- Document reverse-proxy expectations (TLS, trusted proxy headers, body-size and rate limits).
+
+### M2.2 — Database-level tenant isolation (PostgreSQL RLS)
+- `FORCE ROW LEVEL SECURITY` and tenant policies on every workspace-scoped table.
+- `app.tenant_id` set per transaction from the authenticated context, with an explicit narrow
+  bootstrap path for signup/login; no application query can read another workspace even with a bug.
+- Migration V3 for PostgreSQL; H2 test profile keeps application-level isolation checks.
+- Tests that query PostgreSQL directly as the application role and prove cross-tenant reads fail.
+
+### M2.3 — External audit anchoring and SIEM export
+- Signed head-hash anchor (`headHash`, sequence, timestamp, workspace, signature) that lets a verifier
+  detect chain truncation or recomputation without trusting the database.
+- Optional signed NDJSON webhook push to a configured HTTPS SIEM/object-store endpoint, with retry and
+  failure alerting through the audit event stream.
+- Documentation on offsite anchoring cadence and key management.
+
+### M2.4 — Sender-constrained agent tokens (DPoP)
+- Optional DPoP proof validation for `/gateway/**`: bind access tokens to a client-generated key pair so
+  a stolen bearer token cannot be replayed from another host.
+- Client-side guidance for TS/Python agents; backwards-compatible disabled-by-default config for dev.
+
+### M2.5 — Supply-chain hardening
+- CycloneDX SBOM generated in CI and attached to releases.
+- Dependency vulnerability scanning in CI (`osv-scanner` or equivalent) and digest-pinned base images.
+- Signed image provenance / attestation documentation.
+
+## Deferred to M3+ (feature expansion, not required for a trustworthy single-VM deployment)
+
+OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering, sub-agent
+delegation and cascade revocation, Policy Copilot, shadow mode, horizontal scaling with a shared EventBus
+and external tool state, TypeScript/Python SDKs and CLI, multi-region deployments, and compliance
+certifications (SOC 2, ISO 27001).

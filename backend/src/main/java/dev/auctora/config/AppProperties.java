@@ -15,6 +15,9 @@ public class AppProperties {
     private long approvalTtlSeconds = 300;
     private String frontendOrigin = "";
     private boolean devCors = false;
+    private boolean trustProxyHeaders = false;
+    private final RateLimit rateLimit = new RateLimit();
+    private final Request request = new Request();
 
     public String getJwtSecret() {
         return jwtSecret;
@@ -63,5 +66,91 @@ public class AppProperties {
 
     public void setDevCors(boolean devCors) {
         this.devCors = devCors;
+    }
+
+    /** Only enable when Auctora runs behind a trusted reverse proxy that sets X-Forwarded-For. */
+    public boolean isTrustProxyHeaders() {
+        return trustProxyHeaders;
+    }
+
+    public void setTrustProxyHeaders(boolean trustProxyHeaders) {
+        this.trustProxyHeaders = trustProxyHeaders;
+    }
+
+    public RateLimit getRateLimit() {
+        return rateLimit;
+    }
+
+    public Request getRequest() {
+        return request;
+    }
+
+    public static class RateLimit {
+        private boolean enabled = true;
+        private long windowSeconds = 60;
+        private int authPerMinute = 60;
+        private int tokenExchangePerMinute = 60;
+        private int gatewayPerMinute = 300;
+        private int apiPerMinute = 600;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public long getWindowSeconds() {
+            return windowSeconds;
+        }
+
+        public void setWindowSeconds(long windowSeconds) {
+            this.windowSeconds = windowSeconds;
+        }
+
+        public int getAuthPerMinute() {
+            return authPerMinute;
+        }
+
+        public void setAuthPerMinute(int authPerMinute) {
+            this.authPerMinute = authPerMinute;
+        }
+
+        public int getTokenExchangePerMinute() {
+            return tokenExchangePerMinute;
+        }
+
+        public void setTokenExchangePerMinute(int tokenExchangePerMinute) {
+            this.tokenExchangePerMinute = tokenExchangePerMinute;
+        }
+
+        public int getGatewayPerMinute() {
+            return gatewayPerMinute;
+        }
+
+        public void setGatewayPerMinute(int gatewayPerMinute) {
+            this.gatewayPerMinute = gatewayPerMinute;
+        }
+
+        public int getApiPerMinute() {
+            return apiPerMinute;
+        }
+
+        public void setApiPerMinute(int apiPerMinute) {
+            this.apiPerMinute = apiPerMinute;
+        }
+    }
+
+    public static class Request {
+        private int maxBodyBytes = 262_144;
+
+        public int getMaxBodyBytes() {
+            return maxBodyBytes;
+        }
+
+        public void setMaxBodyBytes(int maxBodyBytes) {
+            this.maxBodyBytes = maxBodyBytes;
+        }
     }
 }

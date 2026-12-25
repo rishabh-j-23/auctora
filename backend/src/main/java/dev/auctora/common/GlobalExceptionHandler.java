@@ -70,6 +70,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 
+    @ExceptionHandler(dev.auctora.config.LimitedBodyHttpServletRequestWrapper.PayloadTooLargeException.class)
+    public ResponseEntity<Map<String, Object>> handlePayloadTooLarge(
+            dev.auctora.config.LimitedBodyHttpServletRequestWrapper.PayloadTooLargeException ex) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", "payload_too_large");
+        body.put("message", "Request body exceeds the allowed size.");
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(body);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleOther(Exception ex) {
         log.error("Unhandled request error", ex);

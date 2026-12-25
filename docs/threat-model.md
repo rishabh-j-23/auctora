@@ -183,10 +183,14 @@ recommended for production.
 - No cookies are used, so cross-site request forgery does not apply to the API; CORS is restricted to the
   configured frontend origin for split deployments (the bundled SPA is same-origin).
 
-**Residual risk:** no rate limiting, lockout, CAPTCHA, email verification, password reset, or MFA in M1. A
-public deployment should put `/api/auth/*` and `/api/v1/tokens` behind a proxy/gateway with rate limiting and
-bot protection. HS256 with a shared secret is simpler than asymmetric JWT signing or OIDC and is documented in
-[ADR-0001](adr/0001-stateless-bearer-sessions.md); OIDC/SSO is out of M1 scope.
+**Mitigations (M2.1):** fixed-window per-client rate limits on `/api/auth/*` and `/api/v1/tokens`
+(`60` requests/minute by default, `429 rate_limited` with `Retry-After`), plus a 256 KB body cap.
+
+**Residual risk:** no account lockout, CAPTCHA, email verification, password reset, or MFA yet; a public
+deployment should still put `/api/auth/*` behind a proxy with bot protection. The in-memory limiter is
+per-JVM, so multi-replica deployments need proxy-level global limits. HS256 with a shared secret is simpler
+than asymmetric JWT signing or OIDC and is documented in
+[ADR-0001](adr/0001-stateless-bearer-sessions.md); OIDC/SSO is deferred to M3.
 
 ### T9. Stored XSS / browser token theft
 
@@ -224,9 +228,14 @@ scope.
 - SSE emitters are per-process and time out after 30 minutes; subscriber lists are cleaned up on completion,
   timeout, and error.
 - LLM calls are bounded by provider timeouts/errors; failures escalate rather than retry indefinitely.
+- **M2.1:** per-client rate limits on auth, token exchange, `/api/**` and `/gateway/**`; a 256 KB request
+  body cap enforced on both `Content-Length` and streamed bodies (`413 payload_too_large`); strict security
+  headers including CSP on every response. `X-Forwarded-For` is ignored unless
+  `AUCTORA_TRUST_PROXY_HEADERS=true`.
 
-**Residual risk:** no global rate limits, request-size limits, or LLM token-budget caps in M1; a public demo
-should sit behind a reverse proxy with body-size and rate limits and should use per-workspace BYOK keys.
+**Residual risk:** no global (cross-replica) rate limits or LLM token-budget caps yet; a public deployment
+should still sit behind a reverse proxy with TLS, body-size and global rate limits, and use per-workspace
+BYOK keys.
 
 ### T12. Supply chain and deployment misconfiguration
 
@@ -254,11 +263,11 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
 
 ## 5. Security verification in this repository
 
-- `backend/src/test/java/dev/auctora/` contains 33 integration tests covering auth/tenant isolation/RBAC,
+- `backend/src/test/java/dev/auctora/` contains 38 integration tests covering auth/tenant isolation/RBAC,
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.
-- `e2e/` is a Playwright + Docker Compose full-stack suite (18 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
+- `e2e/` is a Playwright + Docker Compose full-stack suite (20 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
   auditor checks for secret leakage and cross-tenant probes.
 - Both suites assert that raw credentials, agent secrets, and agent tokens never appear in audit or
   Playground output.

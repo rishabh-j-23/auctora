@@ -2,6 +2,8 @@ server:
   port: ${PORT:8080}
   error:
     include-message: always
+  tomcat:
+    max-http-form-post-size: ${AUCTORA_MAX_BODY_BYTES:262144}
 
 spring:
   application:
@@ -28,6 +30,17 @@ spring:
 auctora:
   token-ttl-seconds: ${AUCTORA_TOKEN_TTL:900}
   approval-ttl-seconds: ${AUCTORA_APPROVAL_TTL:300}
+  # Only enable when running behind a trusted reverse proxy that sets X-Forwarded-For.
+  trust-proxy-headers: ${AUCTORA_TRUST_PROXY_HEADERS:false}
+  request:
+    max-body-bytes: ${AUCTORA_MAX_BODY_BYTES:262144}
+  rate-limit:
+    enabled: ${AUCTORA_RATE_LIMIT_ENABLED:true}
+    window-seconds: ${AUCTORA_RATE_LIMIT_WINDOW_SECONDS:60}
+    auth-per-minute: ${AUCTORA_RATE_LIMIT_AUTH:60}
+    token-exchange-per-minute: ${AUCTORA_RATE_LIMIT_TOKEN_EXCHANGE:60}
+    gateway-per-minute: ${AUCTORA_RATE_LIMIT_GATEWAY:300}
+    api-per-minute: ${AUCTORA_RATE_LIMIT_API:600}
 
 management:
   endpoints:
