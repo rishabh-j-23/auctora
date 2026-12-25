@@ -116,10 +116,11 @@ new account with a one-time generated password (returned once to the inviter, no
 and removing members, with last-OWNER protection; `AccessService` enforces admin permission via
 `TeamService.requireTeamAdmin`.
 
-### OIDC/SSO for human login (M3.7)
+### OIDC/SSO for human login (M3.7, OWNER-managed in M4.5)
 
-When `AUCTORA_OIDC_ENABLED=true`, `OidcConfig` discovers the BYO provider via
-`ClientRegistrations.fromIssuerLocation` and Spring Security's OAuth2 Client handles
+The OWNER configures the IdP in Settings → OIDC/SSO (`oidc_settings`, `V16`, client secret encrypted with
+the master key; no env variables). `OidcClientRegistrationRepository` discovers the provider dynamically
+via `ClientRegistrations.fromIssuerLocation` and Spring Security's OAuth2 Client handles
 `/oauth2/authorization/oidc` → `/login/oauth2/code/oidc` (short HTTP session for state/nonce only).
 `OidcLoginService.complete` maps email/name claims, auto-provisions a seeded workspace on first login
 (optional), stores a SHA-256-hashed single-use 60-second code in `oidc_login_codes` (`V9`/`V10`), and

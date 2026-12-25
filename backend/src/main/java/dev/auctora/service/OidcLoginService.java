@@ -2,7 +2,6 @@ package dev.auctora.service;
 
 import dev.auctora.common.ApiException;
 import dev.auctora.common.Ids;
-import dev.auctora.config.OidcProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -18,31 +17,35 @@ import java.util.Optional;
  */
 @Service
 public class OidcLoginService {
-    private final OidcProperties properties;
+    private final OidcSettingsService settings;
     private final AuthService authService;
     private final JdbcClient bootstrap;
 
-    public OidcLoginService(OidcProperties properties, AuthService authService,
+    public OidcLoginService(OidcSettingsService settings, AuthService authService,
                             @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap) {
-        this.properties = properties;
+        this.settings = settings;
         this.authService = authService;
         this.bootstrap = bootstrap;
     }
 
     public String complete(OidcUser oidcUser) {
-        String email = firstNonBlank(oidcUser.getClaimAsString(properties.getEmailClaim()), oidcUser.getEmail());
+        OidcSettingsService.Settings config = settings.get().settings();
+        if (!config.enabled()) {
+            throw ApiException.unauthorized("oidc_disabled", "OIDC/SSO is disabled.");
+        }
+        String email = firstNonBlank(oidcUser.getClaimAsString(config.emailClaim()), oidcUser.getEmail());
         if (email == null || !email.contains("@")) {
             throw ApiException.unauthorized("oidc_missing_email",
                     "The identity provider did not provide an email address.");
         }
         final String normalizedEmail = email.trim().toLowerCase();
-        String name = firstNonBlank(oidcUser.getClaimAsString(properties.getNameClaim()),
+        String name = firstNonBlank(oidcUser.getClaimAsString(config.nameClaim()),
                 oidcUser.getName(), normalizedEmail.split("@")[0]);
 
         Optional<String> existing = bootstrap.sql("SELECT id FROM users WHERE email = :email")
                 .param("email", normalizedEmail).query(String.class).optional();
         String userId = existing.orElseGet(() -> {
-            if (!properties.isAutoProvision()) {
+            if (!config.autoProvision()) {
                 throw ApiException.unauthorized("oidc_user_not_found",
                         "No Auctora account exists for " + normalizedEmail + ".");
             }

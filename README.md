@@ -435,7 +435,6 @@ Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, 
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
 | `AUCTORA_DPOP_ENABLED` | `false` | Require ES256 DPoP proofs on agent token exchange and every `/gateway/**` call, binding tokens to `dpop_jkt` |
 | `AUCTORA_DELEGATION_MAX_DEPTH` | `3` | Maximum sub-agent delegation chain depth (root token = depth 1) |
-| `AUCTORA_OIDC_ENABLED` / `_ISSUER_URI` / `_CLIENT_ID` / `_CLIENT_SECRET` | `false` / unset | Opt-in OIDC/SSO for human login via issuer discovery; `_AUTO_PROVISION` (default `true`) seeds a workspace on first SSO login |
 | `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
 | `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |
 | `AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS` / `_INITIAL_DELAY_SECONDS` / `_BATCH_SIZE` | `300` / `60` / `500` | Push cadence and maximum events per batch |

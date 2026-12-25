@@ -17,6 +17,7 @@ import type { LlmSettings } from '../lib/types'
 import { Alert, Badge, Button, PageHeader, Panel, Skeleton } from '../components/ui'
 import type { Tone } from '../components/ui'
 import { InstanceSettingsPanel, OAuthPanel } from './SettingsConfig'
+import { OidcPanel } from './OidcConfig'
 
 interface Member {
   id: string
@@ -113,6 +114,7 @@ export default function SettingsPage() {
           </Panel>
 
           <InstanceSettingsPanel isOwner={workspace?.role === 'OWNER'} />
+          <OidcPanel isOwner={workspace?.role === 'OWNER'} />
           <OAuthPanel ws={ws} isAdmin={isAdmin} isOwner={workspace?.role === 'OWNER'} />
         </div>
 

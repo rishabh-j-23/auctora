@@ -209,6 +209,12 @@ class AuctoraClient:
     def delete_oauth_provider(self, name: str) -> dict[str, Any]:
         return self.request("DELETE", f"/api/oauth/providers/{name}")
 
+    def get_oidc_settings(self) -> dict[str, Any]:
+        return self.request("GET", "/api/oidc/settings")
+
+    def update_oidc_settings(self, **kwargs: Any) -> dict[str, Any]:
+        return self.request("PUT", "/api/oidc/settings", body=kwargs)
+
     def list_oauth_connections(self, workspace_id: str) -> list[dict[str, Any]]:
         return self.request("GET", f"/api/workspaces/{workspace_id}/oauth")
 

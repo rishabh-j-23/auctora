@@ -135,31 +135,33 @@ public class SecurityConfig {
 
     @Bean
     @Order(3)
-    public SecurityFilterChain webSecurityFilterChain(HttpSecurity http, OidcProperties oidc,
-                                                       org.springframework.beans.factory.ObjectProvider<ClientRegistrationRepository> registrationsProvider,
-                                                       dev.auctora.service.OidcLoginService oidcLogin) throws Exception {
-        ClientRegistrationRepository registrations = registrationsProvider.getIfAvailable();
+    public SecurityFilterChain webSecurityFilterChain(HttpSecurity http,
+                                                       ClientRegistrationRepository registrations,
+                                                       dev.auctora.service.OidcLoginService oidcLogin,
+                                                       dev.auctora.service.OidcSettingsService oidcSettings) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
-        if (oidc.isEnabled() && registrations != null && registrations.findByRegistrationId("oidc") != null) {
-            // OIDC authorization-code redirects require a short-lived HTTP session for state/nonce.
-            http.sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
-                    .oauth2Login(oauth2 -> oauth2
-                            .clientRegistrationRepository(registrations)
-                            .authorizationEndpoint(a -> a.baseUri("/oauth2/authorization"))
-                            .redirectionEndpoint(r -> r.baseUri("/login/oauth2/code/*"))
-                            .successHandler((request, response, authentication) -> {
-                                String code = oidcLogin.complete((OidcUser) authentication.getPrincipal());
-                                response.sendRedirect("/login?oidc="
-                                        + java.net.URLEncoder.encode(code, StandardCharsets.UTF_8));
-                            }));
-        }
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                // OIDC is dynamically enabled/disabled by the OWNER in Settings (no restart).
+                .oauth2Login(oauth2 -> oauth2
+                        .loginPage("/login") // keep the bundled SPA login page, disable Spring's default OAuth2 login form
+                        .clientRegistrationRepository(registrations)
+                        .authorizationEndpoint(a -> a.baseUri("/oauth2/authorization"))
+                        .redirectionEndpoint(r -> r.baseUri("/login/oauth2/code/*"))
+                        .successHandler((request, response, authentication) -> {
+                            if (!oidcSettings.get().settings().enabled()) {
+                                response.sendRedirect("/login?oidc=disabled");
+                                return;
+                            }
+                            String code = oidcLogin.complete((OidcUser) authentication.getPrincipal());
+                            response.sendRedirect("/login?oidc="
+                                    + java.net.URLEncoder.encode(code, StandardCharsets.UTF_8));
+                        }));
         return http.build();
     }
 

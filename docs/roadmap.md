@@ -155,6 +155,13 @@ and documentation updates.
 - No bundled OAuth provider presets (GitHub/Google URLs/scopes removed): any provider is registered by
   operators via `AUCTORA_OAUTH_<NAME>_*` variables.
 
+### M4.5 — OWNER-managed OIDC/SSO IdP ✅ done
+- Removed all `AUCTORA_OIDC_*` env configuration. IdP settings (enabled, issuer, client ID, encrypted client
+  secret, scopes, claim mapping, auto-provision, button label) are managed by the OWNER via
+  `GET/PUT /api/oidc/settings` backed by `oidc_settings` (`V16`).
+- `OidcClientRegistrationRepository` discovers the issuer dynamically on settings change; no restart needed.
+  Login page SSO button reads `/api/public/auth-options` live; non-OWNERs get 403 on IdP settings.
+
 ### M4.4 — Server-enforced rate limits ✅ done
 - Removed rate-limit enable/window/bucket fields from `/api/settings`, the dashboard, and both SDKs.
   `HardeningFilter` always enforces fixed-window per-client limits from server-level `AUCTORA_RATE_LIMIT_*`

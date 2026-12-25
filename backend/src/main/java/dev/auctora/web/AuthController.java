@@ -1,7 +1,7 @@
 package dev.auctora.web;
 
 import dev.auctora.config.AuthUser;
-import dev.auctora.config.OidcProperties;
+import dev.auctora.service.OidcSettingsService;
 import dev.auctora.service.AuthService;
 import dev.auctora.service.OidcLoginService;
 import jakarta.validation.Valid;
@@ -22,9 +22,9 @@ import java.util.Map;
 public class AuthController {
     private final AuthService authService;
     private final OidcLoginService oidcLogin;
-    private final OidcProperties oidc;
+    private final OidcSettingsService oidc;
 
-    public AuthController(AuthService authService, OidcLoginService oidcLogin, OidcProperties oidc) {
+    public AuthController(AuthService authService, OidcLoginService oidcLogin, OidcSettingsService oidc) {
         this.authService = authService;
         this.oidcLogin = oidcLogin;
         this.oidc = oidc;
@@ -32,9 +32,10 @@ public class AuthController {
 
     @GetMapping("/public/auth-options")
     public Map<String, Object> authOptions() {
+        var view = oidc.view();
         return Map.of(
-                "oidcEnabled", oidc.isEnabled(),
-                "oidcLabel", oidc.getLoginLabel(),
+                "oidcEnabled", view.enabled(),
+                "oidcLabel", view.loginLabel(),
                 "oidcStartUrl", "/oauth2/authorization/oidc");
     }
 

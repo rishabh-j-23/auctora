@@ -42,6 +42,22 @@ export interface OAuthProviderView {
   updatedAt: string
 }
 
+export interface OidcSettings {
+  enabled: boolean
+  issuerUri: string
+  clientId: string
+  scopes: string
+  emailClaim: string
+  nameClaim: string
+  autoProvision: boolean
+  loginLabel: string
+  clientSecretConfigured: boolean
+}
+
+export type OidcSettingsUpdate = Partial<Omit<OidcSettings, 'clientSecretConfigured'>> & {
+  clientSecret?: string
+}
+
 export interface OAuthProviderInput {
   clientId: string
   clientSecret?: string
@@ -481,6 +497,14 @@ export class AuctoraClient {
 
   deleteOAuthProvider(name: string): Promise<{ deleted: boolean; name: string }> {
     return this.request('DELETE', `/api/oauth/providers/${name}`)
+  }
+
+  getOidcSettings(): Promise<OidcSettings> {
+    return this.request('GET', '/api/oidc/settings')
+  }
+
+  updateOidcSettings(update: OidcSettingsUpdate): Promise<OidcSettings> {
+    return this.request('PUT', '/api/oidc/settings', { body: update })
   }
 
   listOAuthConnections(workspaceId: string): Promise<OAuthConnection[]> {
