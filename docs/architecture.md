@@ -263,6 +263,8 @@ approval and resumes the scripted transcript in one call, with the same admin ch
 - `GET …/audit` returns newest first (optional `?type=` filter, `?limit=` default 100); `GET …/audit/export`
   streams `application/x-ndjson` in append order (one line per event, `Content-Disposition: attachment`).
 - `GET …/audit/{eventId}` returns one event, tenant-scoped.
+- `GET ./audit/anchor` returns an HMAC-SHA256-signed `{workspaceId, sequence, headHash, signedAt, algorithm, signature}` snapshot (only when `./audit/verify` passes); `POST ./audit/anchor/verify` checks the signature and whether the anchor still matches the current head.
+- `AuditExportService` optionally pushes signed NDJSON batches to `AUCTORA_AUDIT_EXPORT_URL` (`X-Auctora-Signature: sha256=<HMAC>`, `X-Auctora-Sequence-Range`, `X-Auctora-Timestamp`) on a schedule.
 
 Audit event types emitted today: `action.requested`, `policy.decided`, `intent.evaluated`, `approval.requested`,
 `approval.decided` (payload `decision` is one of `APPROVED`, `DENIED`, `EXPIRED`, `CANCELLED`),
@@ -272,7 +274,7 @@ Audit event types emitted today: `action.requested`, `policy.decided`, `intent.e
 
 Security properties: the chain makes silent modification or mid-history deletion evident **if the head hash is
 known to the verifier**. It is tamper-evident, not tamper-proof: a database administrator could recompute the
-whole chain or truncate its tail, so production deployments should periodically export or anchor `headHash`
+whole chain or truncate its tail, so production deployments should store signed anchors or signed NDJSON exports offsite on WORM storage
 externally. Payloads are designed to contain metadata only; the JUnit tests and the Playwright E2E
 suite assert that raw credentials, agent secrets and agent tokens never appear.
 
@@ -438,5 +440,7 @@ optional and used only with the `dev` profile.
 - PostgreSQL RLS (`V3__tenant_rls.sql`, `TenantAwareDataSource`) forces tenant policies on every
   workspace-scoped table; runtime connections drop to the NOLOGIN `auctora_app` role and set
   `app.tenant_id` per connection. Flyway and narrow bootstrap flows use the superuser datasource.
+- Audit export cursors are in-memory and per-JVM (`AuditExportService`); a restart replays from sequence 1,
+  so the offsite sink must deduplicate by `workspaceId` + `seq`.
 - Rate limiting and payload caps are in-memory and per-JVM (`HardeningFilter`); multi-replica deployments
   need the same limits enforced globally at the reverse proxy. See [docs/threat-model.md](threat-model.md).

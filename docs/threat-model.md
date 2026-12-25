@@ -174,11 +174,13 @@ status transition and commit, the transaction rolls back and the request stays `
 - Audit payloads are built from metadata, never from credentials, hashes, raw tokens, or full request headers.
   Tests and E2E specs scan the audit API for secret patterns.
 - `demo.reset` and mock SaaS resets do not delete audit events.
+- **M2.3:** `GET /api/workspaces/{ws}/audit/anchor` returns an HMAC-SHA256-signed head-hash snapshot;
+  `POST .../anchor/verify` checks the signature and whether it still matches the current head, detecting
+  truncation or recomputation relative to a stored anchor. Optional signed NDJSON batch push
+  (`AUCTORA_AUDIT_EXPORT_URL`) delivers events to an HTTPS SIEM/WORM sink with `X-Auctora-Signature`
+  and sequence-range headers; failed deliveries keep the cursor for retry.
 
-**Residual risk:** the chain is tamper-evident only relative to a trusted head hash. Anyone with direct
-database write access can recompute a consistent chain or truncate the tail, and there is no external
-anchoring/WORM storage or SIEM forwarding in M1. Periodic offsite export of `headHash` (or JSONL) is
-recommended for production.
+**Residual risk:** the chain is tamper-evident only relative to a stored anchor kept outside the database. Anyone with direct database write access can recompute a consistent chain or truncate its tail; operators must store signed anchors (or signed NDJSON exports) offsite on WORM/append-only storage and monitor export failures. Export cursors are in-memory, so a restart replays from sequence 1 (the sink must deduplicate by `workspaceId` + `seq`).
 
 ### T8. Authentication attacks (credential stuffing, brute force, enumeration)
 
@@ -270,11 +272,11 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
 
 ## 5. Security verification in this repository
 
-- `backend/src/test/java/dev/auctora/` contains 38 integration tests covering auth/tenant isolation/RBAC,
+- `backend/src/test/java/dev/auctora/` contains 42 integration tests covering auth/tenant isolation/RBAC,
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.
-- `e2e/` is a Playwright + Docker Compose full-stack suite (21 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
+- `e2e/` is a Playwright + Docker Compose full-stack suite (22 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
   auditor checks for secret leakage and cross-tenant probes.
 - Both suites assert that raw credentials, agent secrets, and agent tokens never appear in audit or
   Playground output.

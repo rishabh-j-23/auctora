@@ -71,6 +71,47 @@ public class CryptoService {
         return new SecretKeySpec(derived, "AES");
     }
 
+    /** Domain-separated HMAC-SHA256 signature using a key derived from the master key. */
+    public String sign(String context, String message) {
+        return signWithKey(deriveSigningKey(null, context), message);
+    }
+
+    /** HMAC-SHA256 signature using an explicit secret (for external SIEM/webhook verifiers). */
+    public String signWithSecret(String secret, String message) {
+        return signWithKey(deriveSigningKey(secret, "audit-export-v1"), message);
+    }
+
+    public boolean verifySignature(String context, String message, String signature) {
+        return constantTimeEquals(sign(context, message), signature);
+    }
+
+    public boolean verifySignatureWithSecret(String secret, String message, String signature) {
+        return constantTimeEquals(signWithSecret(secret, message), signature);
+    }
+
+    private byte[] deriveSigningKey(String secret, String context) {
+        byte[] base = (secret == null || secret.isBlank())
+                ? masterKey
+                : sha256(secret.getBytes(StandardCharsets.UTF_8));
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(base, "HmacSHA256"));
+            return mac.doFinal(("auctora-sign:" + context).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not derive signing key", e);
+        }
+    }
+
+    private String signWithKey(byte[] key, String message) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            return Base64.getEncoder().encodeToString(mac.doFinal(message.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not sign message", e);
+        }
+    }
+
     public static String randomSecret(String prefix, int bytes) {
         byte[] random = new byte[bytes];
         RANDOM.nextBytes(random);

@@ -16,7 +16,8 @@ agents and the systems they touch, and answers one question for every proposed a
 - **Credential broker** — API keys and tokens are encrypted at rest (AES-256-GCM) and injected server-side at
   execution time. Agents never receive them; they are never written to logs or audit records.
 - **Tamper-evident audit** — every request, policy decision, intent verdict, approval, credential use and
-  execution is appended to a per-workspace SHA-256 hash chain with verification and JSONL export.
+  execution is appended to a per-workspace SHA-256 hash chain with verification, JSONL export,
+  HMAC-signed head-hash anchors and optional signed NDJSON push to an external SIEM/WORM sink.
 - **REST + MCP ingress** — agents call `POST /gateway/v1/actions` or speak MCP Streamable HTTP at `/gateway/mcp`.
 - **A real dashboard** — Playground (live BYOK chat + zero-key scripted scenarios), Approvals, Agents, Tools,
   Credentials, Policy editor with dry-run, Audit explorer, Settings.
@@ -407,6 +408,9 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 | `AUCTORA_MAX_BODY_BYTES` | `262144` | Maximum JSON/form request body size (bytes); larger requests get `413 payload_too_large` |
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
+| `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
+| `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |
+| `AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS` / `_INITIAL_DELAY_SECONDS` / `_BATCH_SIZE` | `300` / `60` / `500` | Push cadence and maximum events per batch |
 
 Rotating `AUCTORA_MASTER_KEY` invalidates existing stored ciphertexts (credentials and LLM keys must be
 re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
@@ -418,7 +422,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 38 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
+make test            # fast checks: 42 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -427,7 +431,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 38 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 42 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```

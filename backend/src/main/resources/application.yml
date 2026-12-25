@@ -43,6 +43,12 @@ auctora:
     token-exchange-per-minute: ${AUCTORA_RATE_LIMIT_TOKEN_EXCHANGE:60}
     gateway-per-minute: ${AUCTORA_RATE_LIMIT_GATEWAY:300}
     api-per-minute: ${AUCTORA_RATE_LIMIT_API:600}
+  audit-export:
+    url: ${AUCTORA_AUDIT_EXPORT_URL:}
+    secret: ${AUCTORA_AUDIT_EXPORT_SECRET:}
+    interval-seconds: ${AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS:300}
+    initial-delay-seconds: ${AUCTORA_AUDIT_EXPORT_INITIAL_DELAY_SECONDS:60}
+    batch-size: ${AUCTORA_AUDIT_EXPORT_BATCH_SIZE:500}
 
 management:
   endpoints:

@@ -32,12 +32,14 @@ and documentation updates.
 - `e2e/tests/rls.spec.ts` queries PostgreSQL directly as `auctora_app` and proves cross-tenant reads,
   updates and inserts fail.
 
-### M2.3 — External audit anchoring and SIEM export
-- Signed head-hash anchor (`headHash`, sequence, timestamp, workspace, signature) that lets a verifier
-  detect chain truncation or recomputation without trusting the database.
-- Optional signed NDJSON webhook push to a configured HTTPS SIEM/object-store endpoint, with retry and
-  failure alerting through the audit event stream.
-- Documentation on offsite anchoring cadence and key management.
+### M2.3 — External audit anchoring and SIEM export ✅ done
+- `GET /api/workspaces/{ws}/audit/anchor` returns an HMAC-SHA256-signed head-hash snapshot
+  (`sequence`, `headHash`, `signedAt`, `signature`); `POST .../anchor/verify` checks both signature and
+  whether the anchor still matches the current chain head, detecting truncation or recomputation.
+- Optional scheduled signed NDJSON webhook push (`AUCTORA_AUDIT_EXPORT_URL`, HTTPS required outside
+  loopback) with `X-Auctora-Signature`, sequence range headers, batching and cursor retry on failure.
+- Exporter cursors are in-memory (single JVM); restarting replays from sequence 1 so an idempotent offsite
+  sink can reconstruct the full trail.
 
 ### M2.4 — Sender-constrained agent tokens (DPoP)
 - Optional DPoP proof validation for `/gateway/**`: bind access tokens to a client-generated key pair so

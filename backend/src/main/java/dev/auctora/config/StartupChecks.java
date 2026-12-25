@@ -52,6 +52,21 @@ public class StartupChecks implements ApplicationRunner {
             log.warn("********************************************************************************");
         }
 
+        String exportUrl = properties.getAuditExport().getUrl();
+        if (exportUrl != null && !exportUrl.isBlank()) {
+            boolean https = exportUrl.startsWith("https://");
+            boolean loopback = exportUrl.startsWith("http://localhost:")
+                    || exportUrl.startsWith("http://127.0.0.1:");
+            if (!https && !loopback) {
+                String message = "AUCTORA_AUDIT_EXPORT_URL must use HTTPS (loopback HTTP allowed for local testing): "
+                        + exportUrl;
+                if (enforce) {
+                    throw new IllegalStateException(message);
+                }
+                log.warn("{}", message);
+            }
+        }
+
         String[] active = environment.getActiveProfiles();
         String[] defaults = environment.getDefaultProfiles();
         String profiles = active.length == 0

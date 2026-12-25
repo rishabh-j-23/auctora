@@ -19,6 +19,7 @@ public class AppProperties {
     private boolean rlsEnabled = true;
     private final RateLimit rateLimit = new RateLimit();
     private final Request request = new Request();
+    private final AuditExport auditExport = new AuditExport();
 
     public String getJwtSecret() {
         return jwtSecret;
@@ -95,6 +96,10 @@ public class AppProperties {
         return request;
     }
 
+    public AuditExport getAuditExport() {
+        return auditExport;
+    }
+
     public static class RateLimit {
         private boolean enabled = true;
         private long windowSeconds = 60;
@@ -161,6 +166,56 @@ public class AppProperties {
 
         public void setMaxBodyBytes(int maxBodyBytes) {
             this.maxBodyBytes = maxBodyBytes;
+        }
+    }
+
+    public static class AuditExport {
+        /** Optional HTTPS endpoint for signed NDJSON batch pushes; blank disables the exporter. */
+        private String url = "";
+        /** Optional standalone HMAC secret for the receiving SIEM (defaults to master-key-derived key). */
+        private String secret = "";
+        private long intervalSeconds = 300;
+        private long initialDelaySeconds = 60;
+        private int batchSize = 500;
+
+        public String getUrl() {
+            return url;
+        }
+
+        public void setUrl(String url) {
+            this.url = url;
+        }
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public long getIntervalSeconds() {
+            return intervalSeconds;
+        }
+
+        public void setIntervalSeconds(long intervalSeconds) {
+            this.intervalSeconds = intervalSeconds;
+        }
+
+        public long getInitialDelaySeconds() {
+            return initialDelaySeconds;
+        }
+
+        public void setInitialDelaySeconds(long initialDelaySeconds) {
+            this.initialDelaySeconds = initialDelaySeconds;
+        }
+
+        public int getBatchSize() {
+            return batchSize;
+        }
+
+        public void setBatchSize(int batchSize) {
+            this.batchSize = batchSize;
         }
     }
 }
