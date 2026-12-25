@@ -75,7 +75,13 @@ and documentation updates.
 - Never writes to the database or emits audit events; a human reviews the dry-run and publishes deliberately
   via `PUT /api/workspaces/{ws}/policy` (new immutable version).
 
+### M3.3 — Policy shadow mode ✅ done
+- `PUT /api/workspaces/{ws}/policy/shadow` stores a validated draft policy; `GET` reads it and `DELETE` clears it.
+- Every gateway call evaluates the shadow policy alongside the enforced one and appends `policy.shadow_decided`
+  with active/shadow effects and agreement — observational only, never changes enforcement.
+- `V4__policy_shadow.sql` (common) + `V5__policy_shadow_rls.sql` (PostgreSQL FORCE RLS).
+
 ### Remaining M3 work
-OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering, shadow mode,
+OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering,
 horizontal scaling with a shared EventBus and external tool state, TypeScript/Python SDKs and
 CLI, multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

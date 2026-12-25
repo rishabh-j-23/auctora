@@ -32,13 +32,15 @@ public class ActionService {
     private final CredentialService credentialService;
     private final IntentGuardService intentGuardService;
     private final AuditService auditService;
+    private final PolicyShadowService shadowService;
     private final EventBus eventBus;
     private final ObjectMapper mapper;
     private final dev.auctora.config.AppProperties properties;
 
     public ActionService(JdbcClient jdbc, JwtService jwtService, TokenService tokenService, ToolService toolService,
                          PolicyService policyService, UsageService usageService, CredentialService credentialService,
-                         IntentGuardService intentGuardService, AuditService auditService, EventBus eventBus,
+                         IntentGuardService intentGuardService, AuditService auditService,
+                         PolicyShadowService shadowService, EventBus eventBus,
                          ObjectMapper mapper, dev.auctora.config.AppProperties properties) {
         this.jdbc = jdbc;
         this.jwtService = jwtService;
@@ -49,6 +51,7 @@ public class ActionService {
         this.credentialService = credentialService;
         this.intentGuardService = intentGuardService;
         this.auditService = auditService;
+        this.shadowService = shadowService;
         this.eventBus = eventBus;
         this.mapper = mapper;
         this.properties = properties;
@@ -163,6 +166,8 @@ public class ActionService {
         policyPayload.put("tool", tool.name());
         policyPayload.put("actionAuditId", requestedAuditId);
         auditService.log(ws, "policy.decided", policyPayload);
+        // Observational only: shadow policy results are recorded, never enforced.
+        shadowService.evaluate(ws, tool.name(), args, actor, decision.effect());
 
         if ("DENY".equals(decision.effect())) {
             Map<String, Object> p = new LinkedHashMap<>();

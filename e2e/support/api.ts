@@ -64,6 +64,10 @@ export class ApiClient {
   put<T = any>(path: string, body?: unknown) {
     return this.send<T>('PUT', path, body)
   }
+
+  delete<T = any>(path: string) {
+    return this.send<T>('DELETE', path)
+  }
 }
 
 export interface Tenant {

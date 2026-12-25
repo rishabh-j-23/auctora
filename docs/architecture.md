@@ -170,6 +170,9 @@ Both ingress formats converge on `ActionService.execute(claims, tool, arguments,
 Administrators can draft policy rules from natural language via `POST /api/workspaces/{ws}/policy/copilot`
 (`PolicyCopilotService`, M3.2): BYOK LLM when configured or a deterministic heuristic otherwise, always
 validated against the tool registry and dry-run on representative calls, never auto-published.
+Shadow mode (`PUT/GET/DELETE /api/workspaces/{ws}/policy/shadow`, M3.3) stores a validated draft and
+evaluates it on every gateway call alongside the enforced policy, appending `policy.shadow_decided`
+(active vs shadow effect, agreement) without affecting the decision.
 
 | Step | Behaviour | Failure / outcome |
 | --- | --- | --- |
@@ -289,7 +292,8 @@ Audit event types emitted today: `action.requested`, `policy.decided`, `intent.e
 `approval.decided` (payload `decision` is one of `APPROVED`, `DENIED`, `EXPIRED`, `CANCELLED`),
 `credential.created`, `credential.used`, `credential.deleted`, `action.executed`, `action.failed`,
 `action.denied`, `agent.created`, `agent.secret_rotated`, `agent.disabled`, `agent.enabled`, `token.issued`,
-`policy.updated`, `llm.settings_updated`, `llm.settings_cleared`, `workspace.renamed`, `demo.reset`.
+`policy.updated`, `policy.shadow_configured`, `policy.shadow_cleared`, `policy.shadow_decided`,
+`token.delegated`, `token.revoked`, `llm.settings_updated`, `llm.settings_cleared`, `workspace.renamed`, `demo.reset`.
 
 Security properties: the chain makes silent modification or mid-history deletion evident **if the head hash is
 known to the verifier**. It is tamper-evident, not tamper-proof: a database administrator could recompute the

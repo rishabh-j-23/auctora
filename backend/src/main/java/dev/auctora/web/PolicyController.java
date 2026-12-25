@@ -5,7 +5,9 @@ import dev.auctora.service.AccessService;
 import dev.auctora.service.AgentService;
 import dev.auctora.service.PolicyCopilotService;
 import dev.auctora.service.PolicyService;
+import dev.auctora.service.PolicyShadowService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,14 +30,17 @@ public class PolicyController {
     private final AgentService agentService;
     private final dev.auctora.service.ToolService toolService;
     private final PolicyCopilotService copilot;
+    private final PolicyShadowService shadow;
 
     public PolicyController(PolicyService policyService, AccessService accessService, AgentService agentService,
-                            dev.auctora.service.ToolService toolService, PolicyCopilotService copilot) {
+                            dev.auctora.service.ToolService toolService, PolicyCopilotService copilot,
+                            PolicyShadowService shadow) {
         this.policyService = policyService;
         this.accessService = accessService;
         this.agentService = agentService;
         this.toolService = toolService;
         this.copilot = copilot;
+        this.shadow = shadow;
     }
 
     @GetMapping("/policy")
@@ -117,6 +122,35 @@ public class PolicyController {
                                                    @RequestBody CopilotRequest request) {
         accessService.requireAdmin(user.id(), workspaceId);
         return copilot.suggest(workspaceId, request == null ? null : request.description());
+    }
+
+    /** Shadow mode: record how a draft policy would decide on real calls without enforcing it. */
+    @GetMapping("/policy/shadow")
+    public java.util.Optional<PolicyShadowService.ShadowConfig> shadow(
+            @AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId) {
+        accessService.requireMember(user.id(), workspaceId);
+        return shadow.get(workspaceId);
+    }
+
+    @PutMapping("/policy/shadow")
+    public PolicyShadowService.ShadowConfig updateShadow(
+            @AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId,
+            @RequestBody PolicyDraft draft) {
+        accessService.requireAdmin(user.id(), workspaceId);
+        PolicyService.PolicyRow row = new PolicyService.PolicyRow("shadow", workspaceId,
+                draft.name() == null ? "Shadow draft" : draft.name(), 0, false,
+                Boolean.TRUE.equals(draft.requireIntentCheck()),
+                draft.maxActionsPerDay() == null ? 500 : draft.maxActionsPerDay(),
+                draft.maxDailyAmount() == null ? 1000.0 : draft.maxDailyAmount(),
+                draft.rules(), OffsetDateTime.now(), user.id());
+        return shadow.configure(workspaceId, user.id(), row);
+    }
+
+    @DeleteMapping("/policy/shadow")
+    public Map<String, Object> clearShadow(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId) {
+        accessService.requireAdmin(user.id(), workspaceId);
+        shadow.clear(workspaceId);
+        return Map.of("cleared", true);
     }
 
     public record CopilotRequest(String description) {
