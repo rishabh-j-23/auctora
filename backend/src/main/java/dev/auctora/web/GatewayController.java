@@ -1,8 +1,14 @@
 package dev.auctora.web;
 
+import com.nimbusds.jwt.JWTClaimsSet;
 import dev.auctora.common.ApiException;
+import dev.auctora.common.Ids;
 import dev.auctora.service.ActionService;
 import dev.auctora.service.ApprovalService;
+import dev.auctora.service.AuditService;
+import dev.auctora.service.DpopService;
+import dev.auctora.service.JwtService;
+import dev.auctora.service.TokenService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,10 +31,17 @@ import java.util.Map;
 public class GatewayController {
     private final ActionService actionService;
     private final ApprovalService approvalService;
+    private final TokenService tokenService;
+    private final AuditService auditService;
+    private final JwtService jwtService;
 
-    public GatewayController(ActionService actionService, ApprovalService approvalService) {
+    public GatewayController(ActionService actionService, ApprovalService approvalService,
+                             TokenService tokenService, AuditService auditService, JwtService jwtService) {
         this.actionService = actionService;
         this.approvalService = approvalService;
+        this.tokenService = tokenService;
+        this.auditService = auditService;
+        this.jwtService = jwtService;
     }
 
     @PostMapping("/actions")
@@ -60,6 +73,51 @@ public class GatewayController {
         return view;
     }
 
+    /** Mints a scoped child token for another agent in the same workspace (M3.1 delegation). */
+    @PostMapping("/delegate")
+    public TokenService.DelegatedToken delegate(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody DelegateRequest request) {
+        String raw = bearer(authorization);
+        ActionService.GatewayClaims claims = actionService.verifyAgentToken(raw);
+        String dpopJkt = null;
+        try {
+            JWTClaimsSet parentClaims = jwtService.parse(raw);
+            dpopJkt = parentClaims.getStringClaim("dpop_jkt");
+        } catch (java.text.ParseException ignored) {
+            // DPoP is disabled; no binding claim to inherit.
+        }
+        return tokenService.delegate(claims.workspaceId(), tokenService.findToken(claims.jti()),
+                request == null ? null : request.childAgentId(),
+                request == null ? null : request.intent(), dpopJkt);
+    }
+
+    /** Revokes a delegated token and every descendant in its subtree. */
+    @PostMapping("/tokens/revoke")
+    public Map<String, Object> revokeDelegated(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody RevokeRequest request) {
+        ActionService.GatewayClaims claims = actionService.verifyAgentToken(bearer(authorization));
+        if (request == null || request.jti() == null || request.jti().isBlank()) {
+            throw ApiException.badRequest("invalid_request", "A jti is required.");
+        }
+        TokenService.TokenRecord target = tokenService.findToken(request.jti());
+        if (!target.workspaceId().equals(claims.workspaceId())
+                || !target.familyId().equals(claims.familyId())) {
+            throw ApiException.notFound("token_not_found", "Token not found.");
+        }
+        if (target.jti().equals(claims.jti())) {
+            throw ApiException.badRequest("invalid_revoke", "Use agent disable to revoke the root token.");
+        }
+        int revoked = tokenService.revokeTree(target.jti(), claims.workspaceId(), Ids.now());
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("jti", target.jti());
+        payload.put("revokedCount", revoked);
+        payload.put("byAgentId", claims.agentId());
+        auditService.log(claims.workspaceId(), "token.revoked", payload);
+        return Map.of("jti", target.jti(), "revoked", revoked);
+    }
+
     private static String bearer(String header) {
         if (header == null || !header.startsWith("Bearer ")) {
             throw ApiException.unauthorized("missing_token", "Provide an Authorization: Bearer <agent token> header.");
@@ -72,5 +130,11 @@ public class GatewayController {
     }
 
     public record ActionRequest(String tool, Map<String, Object> arguments, String idempotencyKey) {
+    }
+
+    public record DelegateRequest(String childAgentId, String intent) {
+    }
+
+    public record RevokeRequest(String jti) {
     }
 }

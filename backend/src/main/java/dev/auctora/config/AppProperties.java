@@ -18,6 +18,7 @@ public class AppProperties {
     private boolean trustProxyHeaders = false;
     private boolean rlsEnabled = true;
     private boolean dpopEnabled = false;
+    private int delegationMaxDepth = 3;
     private final RateLimit rateLimit = new RateLimit();
     private final Request request = new Request();
     private final AuditExport auditExport = new AuditExport();
@@ -96,6 +97,15 @@ public class AppProperties {
 
     public void setDpopEnabled(boolean dpopEnabled) {
         this.dpopEnabled = dpopEnabled;
+    }
+
+    /** Maximum delegation chain depth (root token = depth 1). */
+    public int getDelegationMaxDepth() {
+        return delegationMaxDepth;
+    }
+
+    public void setDelegationMaxDepth(int delegationMaxDepth) {
+        this.delegationMaxDepth = delegationMaxDepth;
     }
 
     public RateLimit getRateLimit() {

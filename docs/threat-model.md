@@ -103,6 +103,9 @@ are out of scope. Rotation of `AUCTORA_MASTER_KEY` invalidates stored ciphertext
 - **M2.4:** with `AUCTORA_DPOP_ENABLED=true`, agent tokens are sender-constrained to an ES256 P-256 JWK
   thumbprint (`dpop_jkt`) via fresh `DPoP` proofs (`htm`, `htu`, `ath`, `iat`, single-use `jti`), so a stolen
   token cannot be replayed from a different key/host. The `jti` replay guard is in-memory (single JVM).
+- **M3.1:** delegated child tokens inherit their parent's family and subject user, are capped by
+  `AUCTORA_DELEGATION_MAX_DEPTH`, cannot outlive their parent, and are checked against every ancestor on each
+  gateway call. Revoking a token or disabling an agent cascades revocation through the entire subtree.
 
 **Residual risk:** human tokens are stateless bearer JWTs valid for 12 hours; there is no server-side session
 revocation list in the alpha. Logout is client-side only. A stolen human token remains usable until expiry.
@@ -278,11 +281,11 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
 
 ## 5. Security verification in this repository
 
-- `backend/src/test/java/dev/auctora/` contains 43 integration tests covering auth/tenant isolation/RBAC,
+- `backend/src/test/java/dev/auctora/` contains 44 integration tests covering auth/tenant isolation/RBAC,
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.
-- `e2e/` is a Playwright + Docker Compose full-stack suite (22 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
+- `e2e/` is a Playwright + Docker Compose full-stack suite (23 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
   auditor checks for secret leakage and cross-tenant probes.
 - Both suites assert that raw credentials, agent secrets, and agent tokens never appear in audit or
   Playground output.

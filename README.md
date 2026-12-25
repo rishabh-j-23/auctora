@@ -18,7 +18,8 @@ agents and the systems they touch, and answers one question for every proposed a
 - **Tamper-evident audit** — every request, policy decision, intent verdict, approval, credential use and
   execution is appended to a per-workspace SHA-256 hash chain with verification, JSONL export,
   HMAC-signed head-hash anchors and optional signed NDJSON push to an external SIEM/WORM sink.
-- **REST + MCP ingress** — agents call `POST /gateway/v1/actions` or speak MCP Streamable HTTP at `/gateway/mcp`.
+- **REST + MCP ingress** - agents call `POST /gateway/v1/actions`, delegate scoped child tokens via
+  `POST /gateway/v1/delegate` (with cascade revocation), or speak MCP Streamable HTTP at `/gateway/mcp`.
 - **A real dashboard** — Playground (live BYOK chat + zero-key scripted scenarios), Approvals, Agents, Tools,
   Credentials, Policy editor with dry-run, Audit explorer, Settings.
 
@@ -412,6 +413,7 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
 | `AUCTORA_DPOP_ENABLED` | `false` | Require ES256 DPoP proofs on agent token exchange and every `/gateway/**` call, binding tokens to `dpop_jkt` |
+| `AUCTORA_DELEGATION_MAX_DEPTH` | `3` | Maximum sub-agent delegation chain depth (root token = depth 1) |
 | `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
 | `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |
 | `AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS` / `_INITIAL_DELAY_SECONDS` / `_BATCH_SIZE` | `300` / `60` / `500` | Push cadence and maximum events per batch |
@@ -426,7 +428,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 43 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
+make test            # fast checks: 44 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -435,7 +437,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 43 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 44 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```

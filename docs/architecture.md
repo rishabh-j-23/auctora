@@ -106,6 +106,16 @@ other kind of token: an agent JWT cannot call `/api/**` and a human JWT cannot c
 converter yields a `JwtAuthenticationToken` with `ROLE_AGENT`; the human converter yields an authentication
 whose principal is `AuthUser(id, email, name)`, so controllers keep using `@AuthenticationPrincipal AuthUser`.
 
+### Sub-agent delegation (M3.1)
+
+`POST /gateway/v1/delegate` (agent token required) mints a child token for another ACTIVE agent in the same
+workspace, recording `parent_jti`, `depth`, `family_id` and the root subject user in `issued_tokens`. Depth is
+capped by `AUCTORA_DELEGATION_MAX_DEPTH` (default 3), child expiry cannot exceed the parent's, DPoP key binding
+is inherited when enabled, and `verifyDelegationChain` walks ancestors on every `verifyAgentToken` call.
+`POST /gateway/v1/tokens/revoke` revokes a delegated token and all descendants; `AgentService.disable` calls the
+same `revokeTree` for every token of the disabled agent, cascading revocation through nested delegation chains.
+`token.delegated` and `token.revoked` audit events carry metadata only.
+
 Public API endpoints skip bearer extraction (`publicEndpointAwareBearerTokenResolver`), so a stale or
 malformed `Authorization` header never turns login, signup or agent token exchange into a `401`.
 

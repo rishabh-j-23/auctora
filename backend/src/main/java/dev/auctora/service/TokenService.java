@@ -12,8 +12,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class TokenService {
@@ -190,17 +196,166 @@ public class TokenService {
         }));
     }
 
+    /**
+     * Mints a scoped child token for another agent in the same workspace, inheriting the parent's
+     * token family and subject user while recording parent_jti and depth for cascade revocation.
+     */
     @Transactional
-    public void revokeAgentTokens(String workspaceId, String agentId) {
+    public DelegatedToken delegate(String workspaceId, TokenRecord parent, String childAgentId,
+                                   String intentText, String dpopJkt) {
         OffsetDateTime now = Ids.now();
+        if (!"ACTIVE".equals(parent.status()) || !"ACTIVE".equals(parent.familyStatus())) {
+            throw ApiException.unauthorized("token_revoked", "This token or its token family has been revoked.");
+        }
+        if (parent.expiresAt().isBefore(now)) {
+            throw ApiException.unauthorized("token_expired", "Token has expired.");
+        }
+        if (childAgentId == null || childAgentId.isBlank() || childAgentId.equals(parent.agentId())) {
+            throw ApiException.badRequest("invalid_delegation", "A distinct child agent is required.");
+        }
+        if (parent.depth() >= properties.getDelegationMaxDepth()) {
+            throw ApiException.forbidden("delegation_depth_exceeded",
+                    "Delegation depth is limited to " + properties.getDelegationMaxDepth() + " levels.");
+        }
+        AgentAuthRow child = jdbc.sql("""
+                        SELECT id, workspace_id, name, status FROM agents
+                        WHERE workspace_id = :ws AND id = :agent
+                        """)
+                .param("ws", workspaceId)
+                .param("agent", childAgentId)
+                .query((rs, rowNum) -> new AgentAuthRow(rs.getString("id"), rs.getString("workspace_id"),
+                        rs.getString("name"), rs.getString("status")))
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("agent_not_found", "Child agent does not exist."));
+        if (!"ACTIVE".equals(child.status())) {
+            throw ApiException.forbidden("agent_disabled", "Child agent is disabled.");
+        }
+
+        String intentId = Ids.uuid();
+        String text = (intentText == null || intentText.isBlank())
+                ? "No explicit intent was provided by the delegating agent."
+                : intentText.trim();
+        if (text.length() > 4000) text = text.substring(0, 4000);
+        jdbc.sql("INSERT INTO intents (id, workspace_id, user_id, agent_id, text, created_at) "
+                        + "VALUES (:id, :ws, :user, :agent, :text, :at)")
+                .param("id", intentId)
+                .param("ws", workspaceId)
+                .param("user", parent.subjectUserId())
+                .param("agent", child.id())
+                .param("text", text)
+                .param("at", now)
+                .update();
+
+        // A delegated token can never outlive its parent.
+        OffsetDateTime expiresAt = parent.expiresAt().isBefore(now.plusSeconds(properties.getTokenTtlSeconds()))
+                ? parent.expiresAt()
+                : now.plusSeconds(properties.getTokenTtlSeconds());
+        String jti = Ids.uuid();
+        int depth = parent.depth() + 1;
         jdbc.sql("""
+                        INSERT INTO issued_tokens (jti, family_id, workspace_id, agent_id, subject_user_id, intent_id,
+                                                   parent_jti, depth, status, expires_at, created_at)
+                        VALUES (:jti, :family, :ws, :agent, :user, :intent, :parent, :depth, 'ACTIVE', :exp, :at)
+                        """)
+                .param("jti", jti)
+                .param("family", parent.familyId())
+                .param("ws", workspaceId)
+                .param("agent", child.id())
+                .param("user", parent.subjectUserId())
+                .param("intent", intentId)
+                .param("parent", parent.jti())
+                .param("depth", depth)
+                .param("exp", expiresAt)
+                .param("at", now)
+                .update();
+
+        String token = jwtService.issueAgentToken(child.id(), child.name(), workspaceId, parent.subjectUserId(),
+                parent.familyId(), intentId, jti, expiresAt.toInstant(), dpopJkt);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("parentJti", parent.jti());
+        payload.put("parentAgentId", parent.agentId());
+        payload.put("childJti", jti);
+        payload.put("childAgentId", child.id());
+        payload.put("depth", depth);
+        payload.put("familyId", parent.familyId());
+        payload.put("intent", text.length() > 240 ? text.substring(0, 240) + "…" : text);
+        auditService.log(workspaceId, "token.delegated", payload);
+        return new DelegatedToken(token, "Bearer", java.time.Duration.between(now, expiresAt).getSeconds(),
+                child.id(), workspaceId, intentId, parent.familyId(), jti, parent.jti(), depth, expiresAt);
+    }
+
+    /** Checks that every ancestor in a delegation chain is active, unexpired and in the same family. */
+    public void verifyDelegationChain(TokenRecord record, OffsetDateTime now) {
+        String parentJti = record.parentJti();
+        int hops = 0;
+        while (parentJti != null) {
+            if (++hops > properties.getDelegationMaxDepth()) {
+                throw ApiException.unauthorized("invalid_token", "Delegation chain exceeds maximum depth.");
+            }
+            ParentRow parent = jdbc.sql("""
+                            SELECT jti, parent_jti, family_id, workspace_id, status, expires_at
+                            FROM issued_tokens WHERE jti = :jti AND workspace_id = :ws
+                            """)
+                    .param("jti", parentJti)
+                    .param("ws", record.workspaceId())
+                    .query((rs, rowNum) -> new ParentRow(rs.getString("jti"), rs.getString("parent_jti"),
+                            rs.getString("family_id"), rs.getString("workspace_id"), rs.getString("status"),
+                            rs.getObject("expires_at", OffsetDateTime.class)))
+                    .optional()
+                    .orElseThrow(() -> ApiException.unauthorized("token_revoked",
+                            "An ancestor token in this delegation chain is missing."));
+            if (!"ACTIVE".equals(parent.status())
+                    || !parent.familyId().equals(record.familyId())
+                    || !parent.workspaceId().equals(record.workspaceId())) {
+                throw ApiException.unauthorized("token_revoked", "An ancestor token has been revoked.");
+            }
+            if (parent.expiresAt().isBefore(now)) {
+                throw ApiException.unauthorized("token_expired", "An ancestor token has expired.");
+            }
+            parentJti = parent.parentJti();
+        }
+    }
+
+    /** Revokes a token and every descendant in its delegation subtree; returns the number of tokens revoked. */
+    @Transactional
+    public int revokeTree(String rootJti, String workspaceId, OffsetDateTime now) {
+        Deque<String> queue = new ArrayDeque<>();
+        Set<String> seen = new HashSet<>();
+        List<String> all = new ArrayList<>();
+        queue.add(rootJti);
+        while (!queue.isEmpty()) {
+            String current = queue.poll();
+            if (!seen.add(current)) continue;
+            all.add(current);
+            jdbc.sql("SELECT jti FROM issued_tokens WHERE parent_jti = :parent AND workspace_id = :ws")
+                    .param("parent", current)
+                    .param("ws", workspaceId)
+                    .query(String.class)
+                    .list()
+                    .forEach(queue::add);
+        }
+        return jdbc.sql("""
                         UPDATE issued_tokens SET status = 'REVOKED', revoked_at = :now
-                        WHERE workspace_id = :ws AND agent_id = :agent AND status = 'ACTIVE'
+                        WHERE workspace_id = :ws AND jti IN (:jtis) AND status = 'ACTIVE'
                         """)
                 .param("now", now)
                 .param("ws", workspaceId)
-                .param("agent", agentId)
+                .param("jtis", all)
                 .update();
+    }
+
+    @Transactional
+    public void revokeAgentTokens(String workspaceId, String agentId) {
+        OffsetDateTime now = Ids.now();
+        List<String> agentJtis = jdbc.sql(
+                        "SELECT jti FROM issued_tokens WHERE workspace_id = :ws AND agent_id = :agent")
+                .param("ws", workspaceId)
+                .param("agent", agentId)
+                .query(String.class)
+                .list();
+        for (String jti : agentJtis) {
+            revokeTree(jti, workspaceId, now);
+        }
         jdbc.sql("""
                         UPDATE token_families SET status = 'REVOKED', revoked_at = :now
                         WHERE workspace_id = :ws AND root_agent_id = :agent AND status = 'ACTIVE'
@@ -214,7 +369,7 @@ public class TokenService {
     public TokenRecord findToken(String jti) {
         return jdbc.sql("""
                         SELECT t.jti, t.family_id, t.workspace_id, t.agent_id, t.subject_user_id, t.intent_id,
-                               t.status, t.expires_at, f.status AS family_status
+                               t.status, t.expires_at, f.status AS family_status, t.parent_jti, t.depth
                         FROM issued_tokens t JOIN token_families f ON f.id = t.family_id
                         WHERE t.jti = :jti
                         """)
@@ -228,7 +383,9 @@ public class TokenService {
                         rs.getString("intent_id"),
                         rs.getString("status"),
                         rs.getObject("expires_at", OffsetDateTime.class),
-                        rs.getString("family_status")))
+                        rs.getString("family_status"),
+                        rs.getString("parent_jti"),
+                        rs.getInt("depth")))
                 .optional()
                 .orElseThrow(() -> ApiException.unauthorized("invalid_token", "Token is not recognized."));
     }
@@ -244,8 +401,18 @@ public class TokenService {
                               String intentId, OffsetDateTime expiresAt) {
     }
 
+    private record ParentRow(String jti, String parentJti, String familyId, String workspaceId, String status,
+                             OffsetDateTime expiresAt) {
+    }
+
     public record TokenRecord(String jti, String familyId, String workspaceId, String agentId, String subjectUserId,
-                              String intentId, String status, OffsetDateTime expiresAt, String familyStatus) {
+                              String intentId, String status, OffsetDateTime expiresAt, String familyStatus,
+                              String parentJti, int depth) {
+    }
+
+    public record DelegatedToken(String accessToken, String tokenType, long expiresIn, String agentId,
+                                 String workspaceId, String intentId, String familyId, String jti,
+                                 String parentJti, int depth, OffsetDateTime expiresAt) {
     }
 
     public record TokenResponse(String accessToken, String tokenType, long expiresIn, String agentId,

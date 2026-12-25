@@ -58,9 +58,17 @@ and documentation updates.
 - All three Dockerfile base images are SHA256-digest pinned; refresh deliberately with
   `docker buildx imagetools inspect <tag>`.
 
-## Deferred to M3+ (feature expansion, not required for a trustworthy single-VM deployment)
+## M3 — Feature expansion
 
-OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering, sub-agent
-delegation and cascade revocation, Policy Copilot, shadow mode, horizontal scaling with a shared EventBus
-and external tool state, TypeScript/Python SDKs and CLI, multi-region deployments, and compliance
-certifications (SOC 2, ISO 27001).
+### M3.1 — Sub-agent delegation and cascade revocation ✅ done
+- `POST /gateway/v1/delegate` mints a scoped child token for another agent in the same workspace, inheriting
+  the token family and subject user while recording `parent_jti` and `depth` (max `AUCTORA_DELEGATION_MAX_DEPTH`,
+  default 3); a child token can never outlive its parent, and DPoP key binding is inherited when enabled.
+- `POST /gateway/v1/tokens/revoke` revokes a delegated token and its entire subtree; disabling an agent cascades
+  revocation through all token families it owns. Every gateway call validates the ancestor chain and emits
+  `token.delegated` / `token.revoked` audit events (metadata only).
+
+### Remaining M3 work
+OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering, Policy Copilot,
+shadow mode, horizontal scaling with a shared EventBus and external tool state, TypeScript/Python SDKs and
+CLI, multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

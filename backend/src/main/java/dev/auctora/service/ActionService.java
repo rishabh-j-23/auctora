@@ -83,6 +83,7 @@ public class ActionService {
         if (record.expiresAt().isBefore(now)) {
             throw ApiException.unauthorized("token_expired", "Token has expired.");
         }
+        tokenService.verifyDelegationChain(record, now);
         if (!record.workspaceId().equals(stringClaim(claims, "workspace_id"))) {
             throw ApiException.unauthorized("invalid_token", "Token tenant does not match.");
         }

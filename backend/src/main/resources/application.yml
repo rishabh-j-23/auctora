@@ -36,6 +36,7 @@ auctora:
   rls-enabled: ${AUCTORA_RLS_ENABLED:true}
   # DPoP sender-constrained agent tokens (opt-in during M2 rollout).
   dpop-enabled: ${AUCTORA_DPOP_ENABLED:false}
+  delegation-max-depth: ${AUCTORA_DELEGATION_MAX_DEPTH:3}
   request:
     max-body-bytes: ${AUCTORA_MAX_BODY_BYTES:262144}
   rate-limit:
