@@ -137,5 +137,7 @@ and documentation updates.
   gateway actions, delegation, MCP, copilot, audit verification and anchors.
 - `make test-python-sdk` and CI `python-sdk` job run 2 local HTTP tests (no external deps).
 
-### Remaining M3 work
-multi-region deployments, and compliance certifications (SOC 2, ISO 27001).
+### Deferred (not scheduled)
+Multi-region deployments and operational/compliance programs (SOC 2, ISO 27001) are intentionally
+skipped for now. All code-deliverable M1, M2 and M3 milestones are complete; see README for running
+and deploying Auctora.
