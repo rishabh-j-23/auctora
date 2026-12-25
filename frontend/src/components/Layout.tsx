@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Users,
   Wrench,
 } from 'lucide-react'
 import { api, errorMessage, getToken } from '../lib/api'
@@ -139,6 +140,7 @@ export default function Layout() {
         { to: '/tools', label: 'Tools', icon: Wrench },
         { to: '/credentials', label: 'Credentials', icon: KeyRound },
         { to: '/policy', label: 'Policy', icon: SlidersHorizontal },
+        { to: '/team', label: 'Team', icon: Users },
       ],
     },
     {
@@ -322,6 +324,7 @@ export default function Layout() {
               { to: '/approvals', label: 'Approvals', icon: Inbox, end: false },
               { to: '/agents', label: 'Agents', icon: Bot },
               { to: '/policy', label: 'Policy', icon: ShieldCheck },
+              { to: '/team', label: 'Team', icon: Users },
               { to: '/audit', label: 'Audit', icon: ScrollText },
               { to: '/settings', label: 'Settings', icon: Settings },
             ].map((item) => (

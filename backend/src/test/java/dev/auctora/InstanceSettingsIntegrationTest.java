@@ -32,6 +32,7 @@ class InstanceSettingsIntegrationTest {
     private ObjectMapper mapper;
 
     @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("bootstrapJdbcClient")
     private JdbcClient jdbc;
 
     @Autowired
@@ -50,6 +51,10 @@ class InstanceSettingsIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String human = mapper.readTree(signup).get("token").asText();
         String ws = mapper.readTree(signup).get("activeWorkspaceId").asText();
+        String humanEmail = mapper.readTree(signup).get("user").get("email").asText();
+        // Promote to global OWNER so instance settings can be read/updated regardless of test order.
+        jdbc.sql("UPDATE memberships SET role = 'OWNER' WHERE user_id = (SELECT id FROM users WHERE email = :email)")
+                .param("email", humanEmail).update();
 
         // Create a non-admin member to check the global admin gate.
         String memberId = Ids.uuid();

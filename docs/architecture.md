@@ -106,6 +106,16 @@ other kind of token: an agent JWT cannot call `/api/**` and a human JWT cannot c
 converter yields a `JwtAuthenticationToken` with `ROLE_AGENT`; the human converter yields an authentication
 whose principal is `AuthUser(id, email, name)`, so controllers keep using `@AuthenticationPrincipal AuthUser`.
 
+### Teams and RBAC (M4.1)
+
+Each workspace has a team (`teams`, `V13`/`V14`) and `memberships` with exactly three roles:
+**OWNER** (global admin: instance settings and granting OWNER), **ADMIN** (team admin within their
+workspace), and **MEMBER** (read-only). The first account on a fresh installation is OWNER; later signups
+are ADMIN of their own workspace. `TeamController` supports adding existing users by email or creating a
+new account with a one-time generated password (returned once to the inviter, no SMTP), changing roles
+and removing members, with last-OWNER protection; `AccessService` enforces admin permission via
+`TeamService.requireTeamAdmin`.
+
 ### OIDC/SSO for human login (M3.7)
 
 When `AUCTORA_OIDC_ENABLED=true`, `OidcConfig` discovers the BYO provider via

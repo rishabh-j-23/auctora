@@ -1,0 +1,8 @@
+-- Teams and simple 3-role RBAC (M4.1): GLOBAL_ADMIN, TEAM_ADMIN, MEMBER.
+CREATE TABLE teams (
+    id VARCHAR(36) PRIMARY KEY,
+    workspace_id VARCHAR(36) NOT NULL UNIQUE,
+    name VARCHAR(120) NOT NULL,
+    created_by VARCHAR(36) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);

@@ -210,3 +210,21 @@ class AuctoraClient:
 
     def reset_demo_data(self, workspace_id: str) -> dict[str, Any]:
         return self.request("POST", f"/api/workspaces/{workspace_id}/demo/reset", body={})
+
+    def get_team(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/team")
+
+    def add_team_member(self, workspace_id: str, *, email: str, role: str = "MEMBER",
+                        name: str | None = None, password: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"email": email, "role": role}
+        if name:
+            body["name"] = name
+        if password:
+            body["password"] = password
+        return self.request("POST", f"/api/workspaces/{workspace_id}/team/members", body=body)
+
+    def change_member_role(self, workspace_id: str, user_id: str, role: str) -> dict[str, Any]:
+        return self.request("PATCH", f"/api/workspaces/{workspace_id}/team/members/{user_id}", body={"role": role})
+
+    def remove_team_member(self, workspace_id: str, user_id: str) -> dict[str, Any]:
+        return self.request("DELETE", f"/api/workspaces/{workspace_id}/team/members/{user_id}")

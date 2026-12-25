@@ -1,6 +1,22 @@
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { ApiClient, TEST_PASSWORD } from '../support/api'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const project = process.env.AUCTORA_E2E_PROJECT || 'auctora-e2e'
+
+/** Only global OWNERs may edit instance settings; promote this test's signup user. */
+function promoteToOwner(email: string) {
+  const sql = `UPDATE memberships SET role = 'OWNER' WHERE user_id = (SELECT id FROM users WHERE email = '${email}')`
+  const res = spawnSync('docker',
+    ['compose', '-p', project, '-f', path.join(root, 'docker-compose.yml'),
+      'exec', '-T', 'postgres', 'psql', '-U', 'auctora', '-d', 'auctora', '-c', sql],
+    { cwd: root, encoding: 'utf8' })
+  expect(res.status, res.stderr).toBe(0)
+}
 
 test('dashboard exposes instance settings, OAuth connectors, copilot and shadow mode', async ({ page, request }) => {
   const email = `cfg-${randomUUID().slice(0, 10)}@example.com`
@@ -11,7 +27,9 @@ test('dashboard exposes instance settings, OAuth connectors, copilot and shadow 
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL('/')
 
+  promoteToOwner(email)
   await page.getByRole('link', { name: 'Settings' }).click()
+  await page.reload()
   await expect(page.getByRole('heading', { name: 'Instance configuration' })).toBeVisible()
   await expect(page.getByText('No OAuth providers are configured')).toBeVisible()
 

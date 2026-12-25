@@ -137,6 +137,22 @@ and documentation updates.
   gateway actions, delegation, MCP, copilot, audit verification and anchors.
 - `make test-python-sdk` and CI `python-sdk` job run 2 local HTTP tests (no external deps).
 
+## M4 — Multi-user teams and zero baked-in configuration
+
+### M4.1 — Teams, multiple users per workspace and simple RBAC ✅ done
+- `teams` table (`V13` + `V14` PostgreSQL RLS) and `TeamService`/`TeamController`: add existing users by email
+  or auto-create new accounts (one-time generated password returned to the inviting admin), change roles,
+  remove members, last-OWNER protection.
+- Exactly three roles: **OWNER** (global admin: instance settings, can grant OWNER), **ADMIN** (team admin:
+  manage members and resources in their workspace), **MEMBER** (read-only). First account is OWNER;
+  subsequent signups are ADMIN of their own workspace.
+- Settings → Team & access UI, typed TS/Python SDK methods, JUnit + Playwright coverage.
+
+### M4.2 — Zero baked-in configuration (next)
+Remove all product-supplied defaults/seeds so every configuration is set up by users: no dev placeholder
+secrets, no hardcoded OAuth provider presets, no auto-seeded demo workspace/agent/tools/credentials/policy
+(signup creates an empty workspace). Requires migrating test fixtures to explicit setup.
+
 ### Deferred (not scheduled)
 Multi-region deployments and operational/compliance programs (SOC 2, ISO 27001) are intentionally
 skipped for now. All code-deliverable M1, M2 and M3 milestones are complete; see README for running

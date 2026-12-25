@@ -25,7 +25,14 @@ public final class TenantContext {
         WORKSPACE.remove();
     }
 
-    /** Runs a bootstrap operation with an explicit workspace scope, restoring the previous value. */
+    /** Runs an operation with an explicit workspace scope, restoring the previous value. */
+    public static void runWith(String workspaceId, Runnable action) {
+        runWith(workspaceId, () -> {
+            action.run();
+            return null;
+        });
+    }
+
     public static <T> T runWith(String workspaceId, Supplier<T> action) {
         String previous = WORKSPACE.get();
         set(workspaceId);

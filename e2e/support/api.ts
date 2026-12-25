@@ -65,6 +65,10 @@ export class ApiClient {
     return this.send<T>('PUT', path, body)
   }
 
+  patch<T = any>(path: string, body?: unknown) {
+    return this.send<T>('PATCH', path, body)
+  }
+
   delete<T = any>(path: string) {
     return this.send<T>('DELETE', path)
   }

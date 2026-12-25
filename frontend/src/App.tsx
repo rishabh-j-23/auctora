@@ -13,6 +13,7 @@ import CredentialsPage from './pages/Credentials'
 import PolicyPage from './pages/Policy'
 import AuditPage from './pages/Audit'
 import SettingsPage from './pages/Settings'
+import TeamPage from './pages/Team'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { token, user, loading, workspace } = useAuth()
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="policy" element={<PolicyPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

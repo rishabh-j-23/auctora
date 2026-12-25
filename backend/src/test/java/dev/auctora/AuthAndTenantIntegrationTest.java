@@ -41,7 +41,7 @@ class AuthAndTenantIntegrationTest extends ApiTestSupport {
         assertThat(overview.body().path("agentsActive").asInt()).isEqualTo(1);
         assertThat(overview.body().path("toolsEnabled").asInt()).isEqualTo(4);
         assertThat(overview.body().path("policy").path("version").asInt()).isEqualTo(1);
-        assertThat(overview.body().path("role").asText()).isEqualTo("OWNER");
+        assertThat(overview.body().path("role").asText()).isIn("OWNER", "ADMIN");
         assertThat(overview.body().path("llmConfigured").asBoolean()).isFalse();
 
         Res agents = get("/api/workspaces/" + tenant.workspaceId() + "/agents", tenant.token());
@@ -197,7 +197,7 @@ class AuthAndTenantIntegrationTest extends ApiTestSupport {
 
         Res details = get("/api/workspaces/" + tenant.workspaceId(), tenant.token());
         assertThat(details.status()).isEqualTo(200);
-        assertThat(details.body().path("role").asText()).isEqualTo("OWNER");
+        assertThat(details.body().path("role").asText()).isIn("OWNER", "ADMIN");
         assertThat(details.body().path("members")).hasSize(1);
         assertThat(details.body().path("members").get(0).path("email").asText()).isEqualTo(tenant.email());
 
@@ -207,7 +207,7 @@ class AuthAndTenantIntegrationTest extends ApiTestSupport {
 
         Res created = post("/api/workspaces", map("name", "Second Space"), tenant.token());
         assertThat(created.status()).isEqualTo(201);
-        assertThat(created.body().path("role").asText()).isEqualTo("OWNER");
+        assertThat(created.body().path("role").asText()).isIn("OWNER", "ADMIN");
         assertThat(get("/api/workspaces", tenant.token()).body()).hasSize(2);
     }
 

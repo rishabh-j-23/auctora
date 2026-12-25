@@ -20,16 +20,18 @@ public class AuthService {
     private final JwtService jwtService;
     private final SeedService seedService;
     private final AuditService audit;
+    private final TeamService teamService;
     private final TransactionTemplate bootstrapTransactions;
 
     public AuthService(@Qualifier("bootstrapJdbcClient") JdbcClient jdbc, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, SeedService seedService, AuditService audit,
+                       JwtService jwtService, SeedService seedService, AuditService audit, TeamService teamService,
                        @Qualifier("bootstrapTransactionManager") PlatformTransactionManager bootstrapManager) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.seedService = seedService;
         this.audit = audit;
+        this.teamService = teamService;
         this.bootstrapTransactions = new TransactionTemplate(bootstrapManager);
     }
 
@@ -53,6 +55,7 @@ public class AuthService {
 
         // Bootstrap writes commit before seeding so the RLS-enforced seed transaction can see
         // the new membership row through a separate pooled connection.
+        final String[] signupRole = new String[]{"ADMIN"};
         bootstrapTransactions.executeWithoutResult(status -> {
             Integer existing = jdbc.sql("SELECT COUNT(*) FROM users WHERE email = :email")
                     .param("email", normalizedEmail)
@@ -61,6 +64,9 @@ public class AuthService {
             if (existing != null && existing > 0) {
                 throw ApiException.conflict("email_taken", "An account with that email already exists.");
             }
+            Integer userCount = jdbc.sql("SELECT COUNT(*) FROM users").query(Integer.class).single();
+            // First account on a fresh installation is the global OWNER; later signups are team ADMINs.
+            signupRole[0] = (userCount == null || userCount == 0) ? "OWNER" : "ADMIN";
             jdbc.sql("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (:id, :email, :name, :hash, :at)")
                     .param("id", userId)
                     .param("email", normalizedEmail)
@@ -75,15 +81,19 @@ public class AuthService {
                     .param("owner", userId)
                     .param("at", now)
                     .update();
-            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
+            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, :role, :at)")
                     .param("ws", workspaceId)
                     .param("user", userId)
+                    .param("role", signupRole[0])
                     .param("at", now)
                     .update();
         });
 
         try {
-            TenantContext.runWith(workspaceId, () -> seedService.seedWorkspace(workspaceId, userId));
+            TenantContext.runWith(workspaceId, () -> {
+            seedService.seedWorkspace(workspaceId, userId);
+            teamService.initialize(workspaceId, userId);
+        });
         } catch (RuntimeException ex) {
             rollbackBootstrapSignup(userId, workspaceId);
             throw ex;
@@ -140,11 +150,14 @@ public class AuthService {
                     .param("id", workspaceId).param("name", "Acme Support")
                     .param("slug", "acme-support-" + workspaceId.substring(0, 6))
                     .param("owner", userId).param("at", now).update();
-            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
+            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'ADMIN', :at)")
                     .param("ws", workspaceId).param("user", userId).param("at", now).update();
         });
         try {
-            TenantContext.runWith(workspaceId, () -> seedService.seedWorkspace(workspaceId, userId));
+            TenantContext.runWith(workspaceId, () -> {
+            seedService.seedWorkspace(workspaceId, userId);
+            teamService.initialize(workspaceId, userId);
+        });
         } catch (RuntimeException ex) {
             rollbackBootstrapSignup(userId, workspaceId);
             throw ex;
@@ -189,7 +202,10 @@ public class AuthService {
                     .update();
         });
         try {
-            TenantContext.runWith(workspaceId, () -> seedService.seedWorkspace(workspaceId, userId));
+            TenantContext.runWith(workspaceId, () -> {
+            seedService.seedWorkspace(workspaceId, userId);
+            teamService.initialize(workspaceId, userId);
+        });
         } catch (RuntimeException ex) {
             bootstrapTransactions.executeWithoutResult(status -> {
                 jdbc.sql("DELETE FROM memberships WHERE workspace_id = :ws").param("ws", workspaceId).update();

@@ -11,10 +11,13 @@ import java.util.Optional;
 public class AccessService {
     private final JdbcClient jdbc;
     private final JdbcClient bootstrap;
+    private final TeamService teamService;
 
-    public AccessService(JdbcClient jdbc, @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap) {
+    public AccessService(JdbcClient jdbc, @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap,
+                         TeamService teamService) {
         this.jdbc = jdbc;
         this.bootstrap = bootstrap;
+        this.teamService = teamService;
     }
 
     public String requireMember(String userId, String workspaceId) {
@@ -23,25 +26,13 @@ public class AccessService {
     }
 
     public String requireAdmin(String userId, String workspaceId) {
-        String role = requireMember(userId, workspaceId);
-        if (!isAdmin(role)) {
-            throw ApiException.forbidden("admin_required", "Workspace admin role required.");
-        }
-        return role;
+        teamService.requireTeamAdmin(workspaceId, userId);
+        return requireMember(userId, workspaceId);
     }
 
-    /** Global admin gate for instance-level settings (no workspace in the request path). */
+    /** Global OWNER gate for instance-level settings (no workspace in the request path). */
     public void requireInstanceAdmin(String userId) {
-        Boolean admin = bootstrap.sql("""
-                        SELECT EXISTS (SELECT 1 FROM memberships
-                                       WHERE user_id = :user AND role IN ('OWNER', 'ADMIN'))
-                        """)
-                .param("user", userId)
-                .query(Boolean.class)
-                .single();
-        if (!Boolean.TRUE.equals(admin)) {
-            throw ApiException.forbidden("admin_required", "Workspace admin role required.");
-        }
+        teamService.requireGlobalAdmin(userId);
     }
 
     public Optional<String> findRole(String userId, String workspaceId) {

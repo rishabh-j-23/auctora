@@ -477,4 +477,29 @@ export class AuctoraClient {
   resetDemoData(workspaceId: string): Promise<{ ok: boolean; message: string }> {
     return this.request('POST', `/api/workspaces/${workspaceId}/demo/reset`, { body: {} })
   }
+
+  // ------------------------------------------------------------------ team & RBAC
+
+  getTeam(workspaceId: string): Promise<{
+    team: { id: string; name: string; createdBy: string; createdAt: string }
+    members: Array<{ userId: string; email: string; name: string; role: string; createdAt: string }>
+    roles: Array<{ name: string; description: string }>
+    role: string
+  }> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/team`)
+  }
+
+  addTeamMember(workspaceId: string, input: {
+    email: string; name?: string; password?: string; role?: 'OWNER' | 'ADMIN' | 'MEMBER'
+  }): Promise<{ member: Record<string, unknown>; generatedPassword?: string }> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/team/members`, { body: input })
+  }
+
+  changeMemberRole(workspaceId: string, userId: string, role: 'OWNER' | 'ADMIN' | 'MEMBER') {
+    return this.request('PATCH', `/api/workspaces/${workspaceId}/team/members/${userId}`, { body: { role } })
+  }
+
+  removeTeamMember(workspaceId: string, userId: string) {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/team/members/${userId}`)
+  }
 }
