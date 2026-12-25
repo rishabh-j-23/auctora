@@ -1,6 +1,7 @@
 .git
 .github
 e2e
+sdks
 **/node_modules
 **/dist
 **/target

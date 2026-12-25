@@ -29,7 +29,7 @@ endif
 .DEFAULT_GOAL := help
 
 .PHONY: help install dev dev-db-up dev-db-down dev-db-reset \
-        test test-backend test-frontend test-e2e test-e2e-api test-e2e-ui \
+        test test-backend test-frontend test-sdk test-e2e test-e2e-api test-e2e-ui \
         e2e-stack-up e2e-stack-down build docker-build prod-up prod-down clean ci
 
 help:
@@ -44,6 +44,7 @@ help:
 	@echo   test            Fast checks: JUnit ITs (H2) + frontend lint/build, no Docker
 	@echo   test-backend    Backend integration tests (33 JUnit 5 + MockMvc tests)
 	@echo   test-frontend   Frontend lint, type-check and production build
+	@echo   test-sdk        TypeScript SDK build + local HTTP tests
 	@echo   test-e2e        Full-stack Playwright + Docker Compose suite (prod, Postgres, browser)
 	@echo   test-e2e-api    E2E API/deployment specs only
 	@echo   test-e2e-ui     E2E browser UI spec only
@@ -55,7 +56,8 @@ help:
 	@echo   prod-up         Start prod Compose stack (needs AUCTORA_* secrets)
 	@echo   prod-down       Stop the prod Compose stack
 	@echo   clean           Remove build output and test reports
-	@echo   ci              install + test + test-e2e + docker-build
+	@echo   supply-chain    Generate CycloneDX SBOM (and test SDK)
+	@echo   ci              install + test + test-e2e + supply-chain + docker-build
 
 install: ## Install frontend and E2E npm dependencies + Chromium
 	cd frontend && $(NPM) ci --no-audit --no-fund
@@ -74,13 +76,16 @@ dev-db-reset: ## Stop the local dev database and delete its data volume
 dev: dev-db-up ## Run the Spring Boot dev profile against local PostgreSQL (:8080)
 	cd backend && $(MVN) -q -B spring-boot:run
 
-test: test-backend test-frontend ## Fast checks: JUnit ITs (H2) + frontend lint/build, no Docker
+test: test-backend test-frontend test-sdk ## Fast checks: JUnit ITs + frontend + SDK, no Docker
 
 test-backend: ## Backend integration tests (H2 test-scoped)
 	cd backend && $(MVN) -B test
 
 test-frontend: ## Frontend lint, type-check and production build
 	cd frontend && $(NPM) run lint && $(NPM) run build
+
+test-sdk: ## TypeScript SDK build + local HTTP tests
+	cd sdks/typescript && $(NPM) ci --no-audit --no-fund && $(NPM) test
 
 test-e2e: ## Full-stack Playwright + Docker Compose suite
 	cd e2e && $(ENV_E2E) $(NPM) test
@@ -120,4 +125,7 @@ else
 	rm -rf backend/target frontend/dist e2e/test-results e2e/playwright-report
 endif
 
-ci: install test test-e2e docker-build ## Run everything CI runs
+ci: install test test-e2e supply-chain docker-build ## Run everything CI runs
+
+supply-chain: test-sdk ## Generate SBOM and verify SDK (see .github/workflows/ci.yml)
+	cd backend && $(MVN) -B -q cyclonedx:makeBom@generate-sbom

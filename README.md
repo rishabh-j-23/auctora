@@ -458,9 +458,11 @@ browser flow through signup, Playground, approvals and audit verification.
 Set `AUCTORA_E2E_PORT` (or `make E2E_PORT=... test-e2e`) to change the port, or `AUCTORA_E2E_EXTERNAL_URL`
 to run the same suite against an already-running server without touching Docker.
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build, a
-Docker image build, the Playwright E2E job, CycloneDX SBOM generation and an `osv-scanner` dependency
-vulnerability scan on every push and pull request. The runtime image uses digest-pinned base images and
+The TypeScript SDK ([sdks/typescript](sdks/typescript)) can be verified with `make test-sdk`.
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build,
+SDK build/tests, a Docker image build, the Playwright E2E job, CycloneDX SBOM generation and an
+`osv-scanner` dependency vulnerability scan on every push and pull request. The runtime image uses digest-pinned base images and
 bundles its SBOM at `META-INF/sbom/application.cdx.json`.
 
 See [docs/roadmap.md](docs/roadmap.md) for M2 workstreams and deferred features.
@@ -484,6 +486,7 @@ e2e/                      Playwright + Docker Compose full-stack suite
   tests/                  deployment, API and browser specs
   support/                global setup/teardown, API client, fixtures
   scripts/stack.mjs       isolated Compose stack lifecycle
+sdks/typescript/          @auctora/sdk typed client (human API + REST/MCP gateway)
 Makefile                  project-level task runner
 ├── docs/                     architecture, threat model, policy language, ADRs, screenshots
 ├── Dockerfile                multi-stage build (frontend → backend → JRE runtime)

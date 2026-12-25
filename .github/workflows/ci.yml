@@ -74,6 +74,25 @@ jobs:
       - name: Build image
         run: docker build -t auctora:ci .
 
+  sdk:
+    name: TypeScript SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdks/typescript/package-lock.json
+
+      - name: Build and test SDK
+        working-directory: sdks/typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
   supply-chain:
     name: SBOM and vulnerability scan
     runs-on: ubuntu-latest
@@ -105,6 +124,7 @@ jobs:
             --lockfile=backend/pom.xml
             --lockfile=frontend/package-lock.json
             --lockfile=e2e/package-lock.json
+            --lockfile=sdks/typescript/package-lock.json
 
   e2e:
     name: End-to-end (Playwright + Docker Compose)

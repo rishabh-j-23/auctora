@@ -81,7 +81,13 @@ and documentation updates.
   with active/shadow effects and agreement — observational only, never changes enforcement.
 - `V4__policy_shadow.sql` (common) + `V5__policy_shadow_rls.sql` (PostgreSQL FORCE RLS).
 
+### M3.4 — TypeScript SDK ✅ done
+- `sdks/typescript/` (`@auctora/sdk`): typed client for signup/login, agents, agent token exchange,
+  gateway ALLOW/ASK/DENY, delegation/revocation, MCP calls, Policy Copilot/shadow, approvals and audit
+  verification/anchoring/JSONL export; structured `AuctoraError` and optional DPoP proof hook.
+- Build + 3 Node HTTP tests in CI (`sdk` job), SBOM/OSV scan includes the SDK lockfile.
+
 ### Remaining M3 work
 OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering,
-horizontal scaling with a shared EventBus and external tool state, TypeScript/Python SDKs and
-CLI, multi-region deployments, and compliance certifications (SOC 2, ISO 27001).
+horizontal scaling with a shared EventBus and external tool state, Python SDK and CLI,
+multi-region deployments, and compliance certifications (SOC 2, ISO 27001).
