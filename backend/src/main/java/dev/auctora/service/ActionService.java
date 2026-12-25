@@ -33,6 +33,7 @@ public class ActionService {
     private final IntentGuardService intentGuardService;
     private final AuditService auditService;
     private final PolicyShadowService shadowService;
+    private final dev.auctora.oauth.OAuthBroker oauthBroker;
     private final EventBus eventBus;
     private final ObjectMapper mapper;
     private final dev.auctora.config.AppProperties properties;
@@ -40,7 +41,8 @@ public class ActionService {
     public ActionService(JdbcClient jdbc, JwtService jwtService, TokenService tokenService, ToolService toolService,
                          PolicyService policyService, UsageService usageService, CredentialService credentialService,
                          IntentGuardService intentGuardService, AuditService auditService,
-                         PolicyShadowService shadowService, EventBus eventBus,
+                         PolicyShadowService shadowService, dev.auctora.oauth.OAuthBroker oauthBroker,
+                         EventBus eventBus,
                          ObjectMapper mapper, dev.auctora.config.AppProperties properties) {
         this.jdbc = jdbc;
         this.jwtService = jwtService;
@@ -52,6 +54,7 @@ public class ActionService {
         this.intentGuardService = intentGuardService;
         this.auditService = auditService;
         this.shadowService = shadowService;
+        this.oauthBroker = oauthBroker;
         this.eventBus = eventBus;
         this.mapper = mapper;
         this.properties = properties;
@@ -241,7 +244,7 @@ public class ActionService {
         String ws = claims.workspaceId();
         String credential = null;
         if (tool.credentialId() != null) {
-            credential = credentialService.resolve(ws, tool.credentialId());
+            credential = oauthBroker.resolveForTool(ws, tool.credentialId());
             Map<String, Object> credPayload = new LinkedHashMap<>();
             credPayload.put("credentialId", tool.credentialId());
             credPayload.put("tool", tool.name());

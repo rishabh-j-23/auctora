@@ -89,7 +89,18 @@ and documentation updates.
 - The bundled dashboard itself consumes `@auctora/sdk` through a thin `frontend/src/lib/api.ts`
   adapter, so API contract changes break our own UI build/tests immediately (dogfooding).
 
+### M3.5 — Real OAuth connectors with encrypted refresh-token brokering ✅ done
+- Pluggable authorization-code + PKCE (S256) connectors driven by BYO OAuth app config (GitHub and
+  Google presets; `AUCTORA_OAUTH_<PROVIDER>_CLIENT_ID` / `_CLIENT_SECRET` activate a provider).
+- `POST /api/workspaces/{ws}/oauth/{provider}/start` + public `GET /api/oauth/callback` (single-use state,
+  10-minute TTL) store the token pair encrypted in the credential vault (`OAUTH2` kind, masked hint).
+- `OAuthBroker.resolveForTool` refreshes access tokens proactively 60 s before expiry, rotates the
+  ciphertext in place and emits metadata-only `oauth.connected` / `oauth.token_refreshed` audit events;
+  `DELETE /api/workspaces/{ws}/oauth/{provider}` revokes remotely and removes the credential.
+- `V6__oauth_pending.sql` (common) + `V7__oauth_pending_rls.sql` (PostgreSQL FORCE RLS); verified against
+  a local mock OAuth provider in JUnit and prod-stack endpoint checks in Playwright.
+
 ### Remaining M3 work
-OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering,
+OIDC/SSO for human login,
 horizontal scaling with a shared EventBus and external tool state, Python SDK and CLI,
 multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

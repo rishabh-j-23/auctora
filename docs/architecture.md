@@ -106,6 +106,18 @@ other kind of token: an agent JWT cannot call `/api/**` and a human JWT cannot c
 converter yields a `JwtAuthenticationToken` with `ROLE_AGENT`; the human converter yields an authentication
 whose principal is `AuthUser(id, email, name)`, so controllers keep using `@AuthenticationPrincipal AuthUser`.
 
+### OAuth connectors and refresh-token broker (M3.5)
+
+`dev.auctora.oauth` implements pluggable OAuth 2.0 authorization-code + PKCE (S256) connectors driven by
+BYO provider credentials (`auctora.oauth.providers.<name>.*`; GitHub and Google presets). `POST
+/api/workspaces/{ws}/oauth/{provider}/start` creates single-use state in `oauth_pending_connections`
+(10-minute TTL); public `GET /api/oauth/callback` exchanges the code, encrypts the token pair under the
+credential's derived key as an `OAUTH2` credential (masked hint, no token material in audit), and redirects
+to `/settings`. `OAuthBroker.resolveForTool` is called by `ActionService` before tool execution: it returns
+the cached access token until 60 s before expiry, then refreshes at the provider, re-encrypts the rotated
+pair and emits `oauth.token_refreshed`. Disconnect calls provider revocation best-effort before deleting the
+credential.
+
 ### Sub-agent delegation (M3.1)
 
 `POST /gateway/v1/delegate` (agent token required) mints a child token for another ACTIVE agent in the same
@@ -293,7 +305,7 @@ Audit event types emitted today: `action.requested`, `policy.decided`, `intent.e
 `credential.created`, `credential.used`, `credential.deleted`, `action.executed`, `action.failed`,
 `action.denied`, `agent.created`, `agent.secret_rotated`, `agent.disabled`, `agent.enabled`, `token.issued`,
 `policy.updated`, `policy.shadow_configured`, `policy.shadow_cleared`, `policy.shadow_decided`,
-`token.delegated`, `token.revoked`, `llm.settings_updated`, `llm.settings_cleared`, `workspace.renamed`, `demo.reset`.
+`token.delegated`, `token.revoked`, `oauth.connected`, `oauth.token_refreshed`, `llm.settings_updated`, `llm.settings_cleared`, `workspace.renamed`, `demo.reset`.
 
 Security properties: the chain makes silent modification or mid-history deletion evident **if the head hash is
 known to the verifier**. It is tamper-evident, not tamper-proof: a database administrator could recompute the

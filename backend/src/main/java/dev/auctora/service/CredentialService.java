@@ -105,6 +105,28 @@ public class CredentialService {
         return crypto.decrypt(context(workspaceId, row.id()), row.ciphertext());
     }
 
+    /** Encrypts a secret under this credential's derived key (used for OAuth token rotation). */
+    public String encrypt(String workspaceId, String credentialId, String plaintext) {
+        return crypto.encrypt(context(workspaceId, credentialId), plaintext);
+    }
+
+    /** Decrypts ciphertext under this credential's derived key. */
+    public String decrypt(String workspaceId, String credentialId, String ciphertext) {
+        return crypto.decrypt(context(workspaceId, credentialId), ciphertext);
+    }
+
+    /** Rotates stored ciphertext in place without auditing secret values. */
+    public void updateCiphertext(String workspaceId, String credentialId, String ciphertext, String hint) {
+        jdbc.sql("UPDATE credentials SET ciphertext = :cipher, hint = :hint, rotated_at = :at "
+                        + "WHERE workspace_id = :ws AND id = :id")
+                .param("cipher", ciphertext)
+                .param("hint", hint)
+                .param("at", Ids.now())
+                .param("ws", workspaceId)
+                .param("id", credentialId)
+                .update();
+    }
+
     public String createSeedCredential(String workspaceId, String name, String kind, String value) {
         String id = Ids.uuid();
         OffsetDateTime now = Ids.now();

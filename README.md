@@ -419,6 +419,8 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
 | `AUCTORA_DPOP_ENABLED` | `false` | Require ES256 DPoP proofs on agent token exchange and every `/gateway/**` call, binding tokens to `dpop_jkt` |
 | `AUCTORA_DELEGATION_MAX_DEPTH` | `3` | Maximum sub-agent delegation chain depth (root token = depth 1) |
+| `AUCTORA_OAUTH_REDIRECT_URI` / `_STATE_TTL_SECONDS` | derived / `600` | Public OAuth callback URL and pending-state TTL |
+| `AUCTORA_OAUTH_GITHUB_CLIENT_ID` / `_CLIENT_SECRET` / `_SCOPES` | unset | BYO GitHub OAuth app credentials that activate the GitHub connector (Google equivalent also supported) |
 | `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
 | `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |
 | `AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS` / `_INITIAL_DELAY_SECONDS` / `_BATCH_SIZE` | `300` / `60` / `500` | Push cadence and maximum events per batch |
@@ -433,7 +435,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 46 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
+make test            # fast checks: 47 JUnit ITs (in-memory H2) + SDK + frontend, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -442,7 +444,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 46 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 47 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```

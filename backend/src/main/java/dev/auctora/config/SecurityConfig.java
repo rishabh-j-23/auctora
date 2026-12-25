@@ -120,7 +120,7 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
-                        .requestMatchers("/api/auth/**", "/api/v1/**", "/api/public/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/v1/**", "/api/public/**", "/api/oauth/callback").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .bearerTokenResolver(publicEndpointAwareBearerTokenResolver())
@@ -153,7 +153,8 @@ public class SecurityConfig {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
         return request -> {
             String path = request.getRequestURI();
-            if (path.startsWith("/api/auth/") || path.startsWith("/api/v1/") || path.startsWith("/api/public/")) {
+            if (path.startsWith("/api/auth/") || path.startsWith("/api/v1/")
+                    || path.startsWith("/api/public/") || path.startsWith("/api/oauth/callback")) {
                 return null;
             }
             return delegate.resolve(request);

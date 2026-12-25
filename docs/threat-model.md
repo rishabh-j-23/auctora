@@ -79,6 +79,10 @@ inherently weaker.
   results, transcripts, logs, or audit payloads. Audit records `credentialId`/`tool` metadata only. Tests and
   the JUnit tests and Playwright E2E suite assert raw `demo_billing_…` values and `auc_sk_…` secrets never appear in audit or
   Playground transcripts.
+- **M3.5:** real OAuth 2.0 connectors (GitHub/Google presets, PKCE S256, single-use state) store access and
+  refresh tokens as AES-256-GCM ciphertext in the credential vault with masked hints; `OAuthBroker` refreshes
+  access tokens 60 s before expiry, rotates ciphertext in place, revokes remotely on disconnect, and emits
+  only `oauth.connected` / `oauth.token_refreshed` metadata audit events.
 - Mock SaaS billing tools refuse to execute unless the broker presents the mapped credential; a misconfigured
   or missing credential fails closed.
 
@@ -281,11 +285,11 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
 
 ## 5. Security verification in this repository
 
-- `backend/src/test/java/dev/auctora/` contains 46 integration tests covering auth/tenant isolation/RBAC,
+- `backend/src/test/java/dev/auctora/` contains 47 integration tests covering auth/tenant isolation/RBAC,
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.
-- `e2e/` is a Playwright + Docker Compose full-stack suite (25 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
+- `e2e/` is a Playwright + Docker Compose full-stack suite (26 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
   auditor checks for secret leakage and cross-tenant probes.
 - Both suites assert that raw credentials, agent secrets, and agent tokens never appear in audit or
   Playground output.
