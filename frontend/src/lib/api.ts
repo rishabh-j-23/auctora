@@ -1,14 +1,11 @@
+import { AuctoraClient, AuctoraError } from '@auctora/sdk'
+
 const TOKEN_KEY = 'auctora.token'
 
-export class ApiError extends Error {
-  status: number
-  code: string
-  constructor(status: number, code: string, message: string) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
+/** Shared API error type from @auctora/sdk (status, code, message). */
+export { AuctoraError as ApiError } from '@auctora/sdk'
+
+const client = new AuctoraClient({ baseUrl: '' })
 
 export function getToken(): string | null {
   try {
@@ -34,54 +31,26 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
+/** Thin UI adapter over @auctora/sdk: attaches the stored session token and signals 401s. */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = options.token !== undefined ? options.token : getToken()
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (token) headers.Authorization = `Bearer ${token}`
-
-  let response: Response
+  const scoped = token ? client.withHumanToken(token) : client
   try {
-    response = await fetch(path, {
-      method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    return await scoped.request<T>(options.method ?? (options.body !== undefined ? 'POST' : 'GET'), path, {
+      body: options.body,
       signal: options.signal,
+      auth: 'human',
     })
   } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err
-    throw new ApiError(0, 'network_error', 'Cannot reach the Auctora server. Is the backend running?')
-  }
-
-  const text = await response.text()
-  let data: unknown = null
-  if (text) {
-    try {
-      data = JSON.parse(text)
-    } catch {
-      data = text
-    }
-  }
-
-  if (!response.ok) {
-    const record = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
-    const code = typeof record.error === 'string' ? record.error : 'request_failed'
-    const message =
-      typeof record.message === 'string'
-        ? record.message
-        : typeof record.error === 'string'
-          ? record.error
-          : `Request failed (${response.status})`
-    if (response.status === 401 && token) {
+    if (err instanceof AuctoraError && err.status === 401 && token) {
       window.dispatchEvent(new CustomEvent('auctora:unauthorized'))
     }
-    throw new ApiError(response.status, code, message)
+    throw err
   }
-  return data as T
 }
 
 export function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message
+  if (err instanceof AuctoraError) return err.message
   if (err instanceof Error) return err.message
   return 'Something went wrong.'
 }
@@ -100,7 +69,7 @@ export async function downloadFile(path: string, fallbackName: string) {
     } catch {
       // ignore
     }
-    throw new ApiError(response.status, 'download_failed', message)
+    throw new AuctoraError(response.status, 'download_failed', message)
   }
   const blob = await response.blob()
   const disposition = response.headers.get('Content-Disposition') ?? ''

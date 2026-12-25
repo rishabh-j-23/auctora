@@ -86,6 +86,8 @@ and documentation updates.
   gateway ALLOW/ASK/DENY, delegation/revocation, MCP calls, Policy Copilot/shadow, approvals and audit
   verification/anchoring/JSONL export; structured `AuctoraError` and optional DPoP proof hook.
 - Build + 3 Node HTTP tests in CI (`sdk` job), SBOM/OSV scan includes the SDK lockfile.
+- The bundled dashboard itself consumes `@auctora/sdk` through a thin `frontend/src/lib/api.ts`
+  adapter, so API contract changes break our own UI build/tests immediately (dogfooding).
 
 ### Remaining M3 work
 OIDC/SSO for human login, real third-party OAuth connectors with refresh-token brokering,

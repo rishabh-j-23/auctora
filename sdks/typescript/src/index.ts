@@ -137,11 +137,12 @@ export interface AuditAnchor {
   signature: string
 }
 
-interface RequestOptions {
+export interface SdkRequestOptions {
   body?: unknown
   auth?: 'human' | 'agent' | 'none'
   allowStatuses?: number[]
   rawText?: boolean
+  signal?: AbortSignal
 }
 
 export class AuctoraClient {
@@ -156,7 +157,9 @@ export class AuctoraClient {
     this.humanToken = options.humanToken
     this.agentToken = options.agentToken
     this.makeDpopProof = options.makeDpopProof
-    this.fetchImpl = options.fetch ?? globalThis.fetch
+    // Keep the global receiver in browsers: an unbound window.fetch throws "Illegal invocation".
+    this.fetchImpl = options.fetch
+      ?? ((input, init) => globalThis.fetch(input as Parameters<typeof globalThis.fetch>[0], init))
   }
 
   /** Returns a new client authenticated with a human session token. */
@@ -181,7 +184,8 @@ export class AuctoraClient {
     })
   }
 
-  private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+  /** Generic request escape hatch used by adapters (e.g. the bundled dashboard). */
+  async request<T>(method: string, path: string, options: SdkRequestOptions = {}): Promise<T> {
     const result = await this.requestWithStatus<T>(method, path, options)
     return result.body
   }
@@ -189,7 +193,7 @@ export class AuctoraClient {
   private async requestWithStatus<T>(
     method: string,
     path: string,
-    options: RequestOptions = {},
+    options: SdkRequestOptions = {},
   ): Promise<{ status: number; body: T }> {
     const url = `${this.baseUrl}${path}`
     const auth = options.auth ?? (path.startsWith('/gateway/') ? 'agent' : 'human')
@@ -200,11 +204,18 @@ export class AuctoraClient {
     if (this.makeDpopProof) {
       headers.DPoP = await this.makeDpopProof(method, url, auth === 'agent' ? token : undefined)
     }
-    const response = await this.fetchImpl(url, {
-      method,
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    })
+    let response: Response
+    try {
+      response = await this.fetchImpl(url, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
+      })
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') throw err
+      throw new AuctoraError(0, 'network_error', 'Cannot reach the Auctora server. Is the backend running?')
+    }
     const text = await response.text()
     const allowed = response.ok || (options.allowStatuses?.includes(response.status) ?? false)
     if (!allowed) {

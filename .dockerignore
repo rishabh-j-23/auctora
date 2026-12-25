@@ -1,7 +1,8 @@
 .git
 .github
 e2e
-sdks
+sdks/typescript/node_modules
+sdks/typescript/dist
 **/node_modules
 **/dist
 **/target

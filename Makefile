@@ -76,7 +76,7 @@ dev-db-reset: ## Stop the local dev database and delete its data volume
 dev: dev-db-up ## Run the Spring Boot dev profile against local PostgreSQL (:8080)
 	cd backend && $(MVN) -q -B spring-boot:run
 
-test: test-backend test-frontend test-sdk ## Fast checks: JUnit ITs + frontend + SDK, no Docker
+test: test-backend test-sdk test-frontend ## Fast checks: JUnit ITs + SDK + frontend, no Docker
 
 test-backend: ## Backend integration tests (H2 test-scoped)
 	cd backend && $(MVN) -B test
@@ -102,7 +102,7 @@ e2e-stack-up: ## Start the isolated prod E2E stack for manual inspection
 e2e-stack-down: ## Tear down the isolated E2E stack and its database volume
 	cd e2e && $(ENV_E2E) $(NPM) run stack:down
 
-build: test-frontend ## Build the self-contained jar with the bundled dashboard
+build: test-sdk test-frontend ## Build the self-contained jar with the bundled dashboard
 	cd backend && $(MVN) -B package
 
 docker-build: ## Build the single production Docker image

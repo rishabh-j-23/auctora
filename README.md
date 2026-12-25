@@ -93,10 +93,9 @@ More detail: [docs/architecture.md](docs/architecture.md).
 # 1. Start PostgreSQL 16 on localhost:5432 (database, user and password: auctora)
 docker compose -f docker-compose.dev.yml up -d
 
-# 2. Build the dashboard once
-cd frontend
-npm ci
-npm run build
+# 2. Build the shared SDK and dashboard once (frontend depends on @auctora/sdk)
+cd sdks/typescript && npm ci && npm run build
+cd ../../frontend && npm ci && npm run build
 
 # 3. Run the API server with the dashboard bundled at http://localhost:8080
 cd ../backend
@@ -458,7 +457,8 @@ browser flow through signup, Playground, approvals and audit verification.
 Set `AUCTORA_E2E_PORT` (or `make E2E_PORT=... test-e2e`) to change the port, or `AUCTORA_E2E_EXTERNAL_URL`
 to run the same suite against an already-running server without touching Docker.
 
-The TypeScript SDK ([sdks/typescript](sdks/typescript)) can be verified with `make test-sdk`.
+The TypeScript SDK ([sdks/typescript](sdks/typescript)) is dogfooded by the dashboard through
+`frontend/src/lib/api.ts` and can be verified with `make test-sdk`.
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build,
 SDK build/tests, a Docker image build, the Playwright E2E job, CycloneDX SBOM generation and an

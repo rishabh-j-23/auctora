@@ -42,6 +42,7 @@ jobs:
   frontend:
     name: Dashboard build (Node 22)
     runs-on: ubuntu-latest
+    needs: [sdk]
     steps:
       - uses: actions/checkout@v4
 
@@ -118,7 +119,7 @@ jobs:
           path: backend/target/bom.json
 
       - name: OSV vulnerability scan
-        uses: google/osv-scanner-action@v2
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
         with:
           scan-args: |-
             --lockfile=backend/pom.xml
