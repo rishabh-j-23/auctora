@@ -3,11 +3,10 @@
 # ---- 1. Build the dashboard (React + Vite) ------------------------------------------
 # Base images are digest-pinned; refresh digests deliberately via `docker buildx imagetools inspect <tag>`.
 FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS frontend
-# Build the shared SDK first: the dashboard depends on @auctora/sdk via file:../sdks/typescript.
+# The dashboard depends on @auctora/sdk via file:../sdks/typescript; its prebuild compiles the SDK.
 WORKDIR /build/sdks/typescript
-COPY sdks/typescript/package.json sdks/typescript/package-lock.json sdks/typescript/tsconfig.json ./
+COPY sdks/typescript/package.json sdks/typescript/tsconfig.json ./
 COPY sdks/typescript/src ./src
-RUN npm ci --no-audit --no-fund && npm run build
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund

@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "prebuild": "tsc -p ../sdks/typescript/tsconfig.json",
+    "predev": "tsc -p ../sdks/typescript/tsconfig.json",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",

@@ -93,9 +93,10 @@ More detail: [docs/architecture.md](docs/architecture.md).
 # 1. Start PostgreSQL 16 on localhost:5432 (database, user and password: auctora)
 docker compose -f docker-compose.dev.yml up -d
 
-# 2. Build the shared SDK and dashboard once (frontend depends on @auctora/sdk)
-cd sdks/typescript && npm ci && npm run build
-cd ../../frontend && npm ci && npm run build
+# 2. Build the dashboard once (automatically compiles the shared @auctora/sdk)
+cd frontend
+npm ci
+npm run build
 
 # 3. Run the API server with the dashboard bundled at http://localhost:8080
 cd ../backend
