@@ -41,11 +41,6 @@ public class AuditExportService {
         this.http = RestClient.builder().build();
     }
 
-    /** Compatibility constructor for direct/test instantiation with environment defaults. */
-    public AuditExportService(JdbcClient jdbc, AppProperties properties, CryptoService crypto) {
-        this(jdbc, new InstanceSettingsService(jdbc, new ObjectMapper(), properties), crypto);
-    }
-
     private AppProperties.AuditExport exportConfig() {
         InstanceSettingsService.Config c = settings.get();
         AppProperties.AuditExport out = new AppProperties.AuditExport();

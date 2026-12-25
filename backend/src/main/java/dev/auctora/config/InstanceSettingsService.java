@@ -89,6 +89,13 @@ public class InstanceSettingsService {
         return view(updated);
     }
 
+    /** Removes any dashboard override so environment defaults apply again. */
+    @Transactional
+    public synchronized void resetToEnvironment() {
+        jdbc.sql("DELETE FROM instance_settings WHERE id = :id").param("id", ROW_ID).update();
+        current = fromDefaults();
+    }
+
     public SettingsView view() {
         return view(get());
     }

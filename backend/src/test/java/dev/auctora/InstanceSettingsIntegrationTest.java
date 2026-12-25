@@ -34,6 +34,9 @@ class InstanceSettingsIntegrationTest {
     @Autowired
     private JdbcClient jdbc;
 
+    @Autowired
+    private dev.auctora.config.InstanceSettingsService settings;
+
     private JsonNode json(MvcResult result) throws Exception {
         return mapper.readTree(result.getResponse().getContentAsString());
     }
@@ -117,13 +120,7 @@ class InstanceSettingsIntegrationTest {
                     .andReturn());
             assertThat(exchange.get("expiresIn").asInt()).isEqualTo(120);
         } finally {
-            mockMvc.perform(put("/api/settings")
-                            .header("Authorization", "Bearer " + human)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"tokenTtlSeconds\":900,\"approvalTtlSeconds\":300,"
-                                    + "\"delegationMaxDepth\":3,\"dpopEnabled\":false,"
-                                    + "\"auditExportUrl\":\"\",\"auditExportSecret\":\"\"}"))
-                    .andReturn();
+            settings.resetToEnvironment();
         }
     }
 }

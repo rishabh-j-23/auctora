@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import dev.auctora.config.AppProperties;
+import dev.auctora.config.InstanceSettingsService;
 import dev.auctora.config.StartupChecks;
 import dev.auctora.service.AuditExportService;
 import dev.auctora.service.AuditService;
@@ -46,15 +47,19 @@ class AuditExportIntegrationTest {
     @Autowired
     private ObjectMapper mapper;
 
+    @Autowired
+    private InstanceSettingsService settings;
+
+    @Autowired
+    private AuditExportService exporter;
+
     private record Captured(String body, String sequenceRange, String signature, String workspaceHeader) {
     }
 
-    private AuditExportService exporter(String url) {
-        AppProperties properties = new AppProperties();
-        properties.getAuditExport().setUrl(url);
-        properties.getAuditExport().setSecret(SECRET);
-        properties.getAuditExport().setBatchSize(10);
-        return new AuditExportService(jdbc, properties, crypto);
+    private void configureExport(String url) {
+        settings.update(new InstanceSettingsService.SettingsUpdate(
+                null, null, null, null, null, null, null, null, null, null, null,
+                url, url.isBlank() ? "" : SECRET, null, null, 10), "test");
     }
 
     @Test
@@ -80,7 +85,7 @@ class AuditExportIntegrationTest {
         receiver.start();
         try {
             String url = "http://127.0.0.1:" + receiver.getAddress().getPort() + "/audit";
-            AuditExportService exporter = exporter(url);
+            configureExport(url);
 
             int sent = exporter.exportWorkspace(ws);
             assertThat(sent).isGreaterThan(0);
@@ -115,6 +120,7 @@ class AuditExportIntegrationTest {
             assertThat(retry.body().split("\n")).hasSize(1);
             assertThat(mapper.readTree(retry.body()).get("type").asText()).isEqualTo("test.export_marker");
         } finally {
+            settings.resetToEnvironment();
             receiver.stop(0);
         }
     }
