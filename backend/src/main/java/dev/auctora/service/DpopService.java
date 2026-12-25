@@ -12,7 +12,7 @@ import com.nimbusds.jose.jwk.ThumbprintUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import dev.auctora.common.ApiException;
-import dev.auctora.config.AppProperties;
+import dev.auctora.config.InstanceSettingsService;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -31,15 +31,15 @@ public class DpopService {
     private static final long MAX_CLOCK_SKEW_SECONDS = 300;
     private static final long REPLAY_TTL_SECONDS = 600;
 
-    private final AppProperties properties;
+    private final InstanceSettingsService settings;
     private final ConcurrentHashMap<String, Long> seenProofs = new ConcurrentHashMap<>();
 
-    public DpopService(AppProperties properties) {
-        this.properties = properties;
+    public DpopService(InstanceSettingsService settings) {
+        this.settings = settings;
     }
 
     public boolean enabled() {
-        return properties.isDpopEnabled();
+        return settings.get().dpopEnabled();
     }
 
     /** Verifies a DPoP proof; when {@code accessToken} is set, checks the RFC 9449 {@code ath} claim. */

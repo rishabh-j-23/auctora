@@ -37,6 +37,12 @@ public class OAuthController {
         this.credentials = credentials;
     }
 
+    /** Configured OAuth providers available in this deployment (no secrets exposed). */
+    @GetMapping("/oauth/providers")
+    public java.util.List<String> providers() {
+        return registry.all().keySet().stream().sorted().toList();
+    }
+
     @PostMapping("/workspaces/{workspaceId}/oauth/{provider}/start")
     public OAuthBroker.StartResult start(@AuthenticationPrincipal AuthUser user,
                                          @PathVariable String workspaceId,
@@ -71,6 +77,7 @@ public class OAuthController {
                 .filter(c -> "OAUTH2".equals(c.kind()) && c.name().startsWith("OAuth "))
                 .map(c -> Map.<String, Object>of(
                         "credentialId", c.id(),
+                        "provider", c.name().replaceFirst("^OAuth ", "").split(":")[0],
                         "name", c.name(),
                         "hint", c.hint(),
                         "createdAt", c.createdAt()))

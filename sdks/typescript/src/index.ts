@@ -9,7 +9,55 @@ export interface AuctoraClientOptions {
   agentToken?: string
   /** Optional RFC 9449 ES256 proof generator for deployments with AUCTORA_DPOP_ENABLED=true. */
   makeDpopProof?: (method: string, htu: string, accessToken?: string) => string | Promise<string>
+  /** Called when a request with a bearer token receives 401 (e.g. to clear UI session state). */
+  onUnauthorized?: () => void
   fetch?: typeof fetch
+}
+
+export interface InstanceSettings {
+  tokenTtlSeconds: number
+  approvalTtlSeconds: number
+  delegationMaxDepth: number
+  dpopEnabled: boolean
+  rateLimitEnabled: boolean
+  rateLimitWindowSeconds: number
+  authPerMinute: number
+  tokenExchangePerMinute: number
+  gatewayPerMinute: number
+  apiPerMinute: number
+  maxBodyBytes: number
+  auditExportUrl: string
+  auditExportSecretConfigured: boolean
+  auditExportIntervalSeconds: number
+  auditExportInitialDelaySeconds: number
+  auditExportBatchSize: number
+}
+
+export type SettingsUpdate = Partial<Omit<InstanceSettings, 'auditExportSecretConfigured'>> & {
+  auditExportSecret?: string
+}
+
+export interface OAuthConnection {
+  credentialId: string
+  provider: string
+  name: string
+  hint: string
+  createdAt: string
+}
+
+export interface OAuthStart {
+  provider: string
+  state: string
+  authorizationUrl: string
+  expiresAt: string
+}
+
+export interface CopilotSuggestion {
+  engine: string
+  description: string
+  draft: PolicyDraft
+  dryRun: Array<{ tool: string; args?: Record<string, unknown>; effect: string; ruleId: string | null; reason: string }>
+  notes: string[]
 }
 
 export class AuctoraError extends Error {
@@ -150,6 +198,7 @@ export class AuctoraClient {
   private readonly humanToken?: string
   private readonly agentToken?: string
   private readonly makeDpopProof?: AuctoraClientOptions['makeDpopProof']
+  private readonly onUnauthorized?: () => void
   private readonly fetchImpl: typeof fetch
 
   constructor(options: AuctoraClientOptions) {
@@ -157,6 +206,7 @@ export class AuctoraClient {
     this.humanToken = options.humanToken
     this.agentToken = options.agentToken
     this.makeDpopProof = options.makeDpopProof
+    this.onUnauthorized = options.onUnauthorized
     // Keep the global receiver in browsers: an unbound window.fetch throws "Illegal invocation".
     this.fetchImpl = options.fetch
       ?? ((input, init) => globalThis.fetch(input as Parameters<typeof globalThis.fetch>[0], init))
@@ -169,6 +219,7 @@ export class AuctoraClient {
       humanToken: token,
       agentToken: this.agentToken,
       makeDpopProof: this.makeDpopProof,
+      onUnauthorized: this.onUnauthorized,
       fetch: this.fetchImpl,
     })
   }
@@ -180,6 +231,7 @@ export class AuctoraClient {
       humanToken: this.humanToken,
       agentToken: token,
       makeDpopProof: this.makeDpopProof,
+      onUnauthorized: this.onUnauthorized,
       fetch: this.fetchImpl,
     })
   }
@@ -216,6 +268,7 @@ export class AuctoraClient {
       if ((err as Error)?.name === 'AbortError') throw err
       throw new AuctoraError(0, 'network_error', 'Cannot reach the Auctora server. Is the backend running?')
     }
+    if (response.status === 401 && token) this.onUnauthorized?.()
     const text = await response.text()
     const allowed = response.ok || (options.allowStatuses?.includes(response.status) ?? false)
     if (!allowed) {
@@ -326,7 +379,7 @@ export class AuctoraClient {
     return this.request('PUT', `/api/workspaces/${workspaceId}/policy`, { body: draft })
   }
 
-  copilot(workspaceId: string, description: string): Promise<Record<string, unknown>> {
+  copilot(workspaceId: string, description: string): Promise<CopilotSuggestion> {
     return this.request('POST', `/api/workspaces/${workspaceId}/policy/copilot`, {
       body: { description },
     })
@@ -371,5 +424,31 @@ export class AuctoraClient {
 
   exportAudit(workspaceId: string): Promise<string> {
     return this.request('GET', `/api/workspaces/${workspaceId}/audit/export`, { rawText: true })
+  }
+
+  // ------------------------------------------------------------------ instance settings & OAuth
+
+  getSettings(): Promise<InstanceSettings> {
+    return this.request('GET', '/api/settings')
+  }
+
+  updateSettings(update: SettingsUpdate): Promise<InstanceSettings> {
+    return this.request('PUT', '/api/settings', { body: update })
+  }
+
+  oauthProviders(): Promise<string[]> {
+    return this.request('GET', '/api/oauth/providers')
+  }
+
+  listOAuthConnections(workspaceId: string): Promise<OAuthConnection[]> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/oauth`)
+  }
+
+  startOAuth(workspaceId: string, provider: string): Promise<OAuthStart> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/oauth/${provider}/start`, { body: {} })
+  }
+
+  disconnectOAuth(workspaceId: string, provider: string): Promise<{ disconnected: boolean; provider: string }> {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/oauth/${provider}`)
   }
 }

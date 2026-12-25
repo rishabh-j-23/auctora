@@ -1,7 +1,9 @@
 package dev.auctora.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.Ids;
 import dev.auctora.config.AppProperties;
+import dev.auctora.config.InstanceSettingsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -26,22 +28,39 @@ public class AuditExportService {
     public static final String SIGNATURE_CONTEXT = "audit-export-v1";
 
     private final JdbcClient jdbc;
-    private final AppProperties properties;
+    private final InstanceSettingsService settings;
     private final CryptoService crypto;
     private final RestClient http;
     private final ConcurrentHashMap<String, Long> cursors = new ConcurrentHashMap<>();
 
-    public AuditExportService(JdbcClient jdbc, AppProperties properties, CryptoService crypto) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuditExportService(JdbcClient jdbc, InstanceSettingsService settings, CryptoService crypto) {
         this.jdbc = jdbc;
-        this.properties = properties;
+        this.settings = settings;
         this.crypto = crypto;
         this.http = RestClient.builder().build();
+    }
+
+    /** Compatibility constructor for direct/test instantiation with environment defaults. */
+    public AuditExportService(JdbcClient jdbc, AppProperties properties, CryptoService crypto) {
+        this(jdbc, new InstanceSettingsService(jdbc, new ObjectMapper(), properties), crypto);
+    }
+
+    private AppProperties.AuditExport exportConfig() {
+        InstanceSettingsService.Config c = settings.get();
+        AppProperties.AuditExport out = new AppProperties.AuditExport();
+        out.setUrl(c.auditExportUrl());
+        out.setSecret(c.auditExportSecret());
+        out.setIntervalSeconds(c.auditExportIntervalSeconds());
+        out.setInitialDelaySeconds(c.auditExportInitialDelaySeconds());
+        out.setBatchSize(c.auditExportBatchSize());
+        return out;
     }
 
     @Scheduled(fixedDelayString = "${auctora.audit-export.interval-seconds:300}000",
             initialDelayString = "${auctora.audit-export.initial-delay-seconds:60}000")
     public void exportPending() {
-        AppProperties.AuditExport config = properties.getAuditExport();
+        AppProperties.AuditExport config = exportConfig();
         if (config.getUrl() == null || config.getUrl().isBlank()) {
             return;
         }
@@ -59,7 +78,7 @@ public class AuditExportService {
 
     /** Exports one batch for a workspace; returns the number of events delivered. */
     public int exportWorkspace(String workspaceId) {
-        AppProperties.AuditExport config = properties.getAuditExport();
+        AppProperties.AuditExport config = exportConfig();
         if (config.getUrl() == null || config.getUrl().isBlank()) {
             return 0;
         }

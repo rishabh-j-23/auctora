@@ -3,6 +3,7 @@ package dev.auctora.service;
 import dev.auctora.common.ApiException;
 import dev.auctora.common.Ids;
 import dev.auctora.config.AppProperties;
+import dev.auctora.config.InstanceSettingsService;
 import dev.auctora.config.TenantContext;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,16 +29,18 @@ public class TokenService {
     private final JwtService jwtService;
     private final AuditService auditService;
     private final AppProperties properties;
+    private final InstanceSettingsService settings;
     private final TransactionTemplate transactions;
 
     public TokenService(JdbcClient jdbc, @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap,
                         JwtService jwtService, AuditService auditService, AppProperties properties,
-                        PlatformTransactionManager transactionManager) {
+                        InstanceSettingsService settings, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.bootstrap = bootstrap;
         this.jwtService = jwtService;
         this.auditService = auditService;
         this.properties = properties;
+        this.settings = settings;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
@@ -65,7 +68,7 @@ public class TokenService {
         String familyId = Ids.uuid();
         String jti = Ids.uuid();
         OffsetDateTime now = Ids.now();
-        OffsetDateTime expiresAt = now.plusSeconds(properties.getTokenTtlSeconds());
+        OffsetDateTime expiresAt = now.plusSeconds(settings.get().tokenTtlSeconds());
 
         jdbc.sql("""
                         INSERT INTO token_families (id, workspace_id, root_user_id, root_agent_id, status, created_at)
@@ -94,7 +97,7 @@ public class TokenService {
 
         String token = jwtService.issueAgentToken(agent.id(), agent.name(), workspaceId, userId, familyId,
                 intentId, jti, expiresAt.toInstant(), dpopJkt);
-        return new MintedToken(token, properties.getTokenTtlSeconds(), jti, familyId, agentId, intentId, expiresAt);
+        return new MintedToken(token, settings.get().tokenTtlSeconds(), jti, familyId, agentId, intentId, expiresAt);
     }
 
     /** Mints a token for a signed-in human running a Playground session, binding their message as intent. */
@@ -213,9 +216,9 @@ public class TokenService {
         if (childAgentId == null || childAgentId.isBlank() || childAgentId.equals(parent.agentId())) {
             throw ApiException.badRequest("invalid_delegation", "A distinct child agent is required.");
         }
-        if (parent.depth() >= properties.getDelegationMaxDepth()) {
+        if (parent.depth() >= settings.get().delegationMaxDepth()) {
             throw ApiException.forbidden("delegation_depth_exceeded",
-                    "Delegation depth is limited to " + properties.getDelegationMaxDepth() + " levels.");
+                    "Delegation depth is limited to " + settings.get().delegationMaxDepth() + " levels.");
         }
         AgentAuthRow child = jdbc.sql("""
                         SELECT id, workspace_id, name, status FROM agents
@@ -247,9 +250,9 @@ public class TokenService {
                 .update();
 
         // A delegated token can never outlive its parent.
-        OffsetDateTime expiresAt = parent.expiresAt().isBefore(now.plusSeconds(properties.getTokenTtlSeconds()))
+        OffsetDateTime expiresAt = parent.expiresAt().isBefore(now.plusSeconds(settings.get().tokenTtlSeconds()))
                 ? parent.expiresAt()
-                : now.plusSeconds(properties.getTokenTtlSeconds());
+                : now.plusSeconds(settings.get().tokenTtlSeconds());
         String jti = Ids.uuid();
         int depth = parent.depth() + 1;
         jdbc.sql("""
@@ -289,7 +292,7 @@ public class TokenService {
         String parentJti = record.parentJti();
         int hops = 0;
         while (parentJti != null) {
-            if (++hops > properties.getDelegationMaxDepth()) {
+            if (++hops > settings.get().delegationMaxDepth()) {
                 throw ApiException.unauthorized("invalid_token", "Delegation chain exceeds maximum depth.");
             }
             ParentRow parent = jdbc.sql("""

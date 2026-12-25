@@ -5,7 +5,16 @@ const TOKEN_KEY = 'auctora.token'
 /** Shared API error type from @auctora/sdk (status, code, message). */
 export { AuctoraError as ApiError } from '@auctora/sdk'
 
-const client = new AuctoraClient({ baseUrl: '' })
+const baseClient = new AuctoraClient({
+  baseUrl: '',
+  onUnauthorized: () => window.dispatchEvent(new CustomEvent('auctora:unauthorized')),
+})
+
+/** Returns a typed SDK client bound to the current stored human session token. */
+export function client(): AuctoraClient {
+  const token = getToken()
+  return token ? baseClient.withHumanToken(token) : baseClient
+}
 
 export function getToken(): string | null {
   try {
@@ -34,19 +43,12 @@ interface RequestOptions {
 /** Thin UI adapter over @auctora/sdk: attaches the stored session token and signals 401s. */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = options.token !== undefined ? options.token : getToken()
-  const scoped = token ? client.withHumanToken(token) : client
-  try {
-    return await scoped.request<T>(options.method ?? (options.body !== undefined ? 'POST' : 'GET'), path, {
-      body: options.body,
-      signal: options.signal,
-      auth: 'human',
-    })
-  } catch (err) {
-    if (err instanceof AuctoraError && err.status === 401 && token) {
-      window.dispatchEvent(new CustomEvent('auctora:unauthorized'))
-    }
-    throw err
-  }
+  const scoped = token ? baseClient.withHumanToken(token) : baseClient
+  return scoped.request<T>(options.method ?? (options.body !== undefined ? 'POST' : 'GET'), path, {
+    body: options.body,
+    signal: options.signal,
+    auth: 'human',
+  })
 }
 
 export function errorMessage(err: unknown): string {

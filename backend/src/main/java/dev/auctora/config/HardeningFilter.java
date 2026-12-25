@@ -32,11 +32,14 @@ public class HardeningFilter extends OncePerRequestFilter {
                     + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
     private final AppProperties properties;
+    private final InstanceSettingsService settings;
     private final RateLimitService rateLimiter;
     private final ObjectMapper objectMapper;
 
-    public HardeningFilter(AppProperties properties, RateLimitService rateLimiter, ObjectMapper objectMapper) {
+    public HardeningFilter(AppProperties properties, InstanceSettingsService settings,
+                           RateLimitService rateLimiter, ObjectMapper objectMapper) {
         this.properties = properties;
+        this.settings = settings;
         this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
     }
@@ -51,7 +54,8 @@ public class HardeningFilter extends OncePerRequestFilter {
                 || "PUT".equals(request.getMethod())
                 || "PATCH".equals(request.getMethod());
         boolean apiPath = path.startsWith("/api/") || path.startsWith("/gateway/");
-        int maxBodyBytes = properties.getRequest().getMaxBodyBytes();
+        InstanceSettingsService.Config config = settings.get();
+        int maxBodyBytes = config.maxBodyBytes();
 
         if (mutating && apiPath && request.getContentLengthLong() > maxBodyBytes) {
             writeError(response, 413, "payload_too_large",
@@ -60,9 +64,8 @@ public class HardeningFilter extends OncePerRequestFilter {
         }
 
         Bucket bucket = apiPath ? bucketFor(path) : null;
-        if (bucket != null && properties.getRateLimit().isEnabled()) {
-            AppProperties.RateLimit config = properties.getRateLimit();
-            Duration window = Duration.ofSeconds(config.getWindowSeconds());
+        if (bucket != null && config.rateLimitEnabled()) {
+            Duration window = Duration.ofSeconds(config.rateLimitWindowSeconds());
             RateLimitService.Decision decision = rateLimiter.check(
                     bucket.name() + ":" + clientIp(request), bucket.limit(config), window);
             response.setHeader("X-RateLimit-Limit", String.valueOf(decision.limit()));
@@ -117,12 +120,12 @@ public class HardeningFilter extends OncePerRequestFilter {
     private enum Bucket {
         AUTH, TOKEN_EXCHANGE, GATEWAY, API;
 
-        int limit(AppProperties.RateLimit config) {
+        int limit(InstanceSettingsService.Config config) {
             return switch (this) {
-                case AUTH -> config.getAuthPerMinute();
-                case TOKEN_EXCHANGE -> config.getTokenExchangePerMinute();
-                case GATEWAY -> config.getGatewayPerMinute();
-                case API -> config.getApiPerMinute();
+                case AUTH -> config.authPerMinute();
+                case TOKEN_EXCHANGE -> config.tokenExchangePerMinute();
+                case GATEWAY -> config.gatewayPerMinute();
+                case API -> config.apiPerMinute();
             };
         }
     }

@@ -16,6 +16,7 @@ import { relativeTime } from '../lib/format'
 import type { LlmSettings } from '../lib/types'
 import { Alert, Badge, Button, PageHeader, Panel, Skeleton } from '../components/ui'
 import type { Tone } from '../components/ui'
+import { InstanceSettingsPanel, OAuthPanel } from './SettingsConfig'
 
 interface Member {
   id: string
@@ -110,6 +111,9 @@ export default function SettingsPage() {
               sanitized before they reach the browser or the audit log.
             </div>
           </Panel>
+
+          <InstanceSettingsPanel isAdmin={isAdmin} />
+          <OAuthPanel ws={ws} isAdmin={isAdmin} />
         </div>
 
         {/* Right column */}

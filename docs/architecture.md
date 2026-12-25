@@ -435,6 +435,13 @@ optional and used only with the `dev` profile.
 
 ## 13. Packaging and runtime
 
+- **Dashboard-managed config (`InstanceSettingsService`, M3.6):** `GET/PUT /api/settings` (global admin gate via
+  `AccessService.requireInstanceAdmin`) stores user-appropriate runtime settings in the singleton
+  `instance_settings` table (`V8__instance_settings.sql`). Environment variables seed initial defaults; saved
+  overrides are cached and read by `TokenService`, `ActionService`, `HardeningFilter`, `DpopService` and
+  `AuditExportService` immediately. Export secrets are write-only (only a configured boolean is returned).
+  Deployment secrets, Spring profile, CORS origins, `trustProxyHeaders` and `rlsEnabled` stay env-only.
+
 - **Local dev / single jar:** `mvn spring-boot:run` or `mvn package && java -jar target/auctora-0.1.0-SNAPSHOT.jar`.
   Maven's `maven-resources-plugin` copies `../frontend/dist` into `target/classes/static`; if the frontend is
   not built, the copy is skipped and only the API is served.

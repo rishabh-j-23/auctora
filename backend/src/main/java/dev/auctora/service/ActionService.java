@@ -36,14 +36,14 @@ public class ActionService {
     private final dev.auctora.oauth.OAuthBroker oauthBroker;
     private final EventBus eventBus;
     private final ObjectMapper mapper;
-    private final dev.auctora.config.AppProperties properties;
+    private final dev.auctora.config.InstanceSettingsService settings;
 
     public ActionService(JdbcClient jdbc, JwtService jwtService, TokenService tokenService, ToolService toolService,
                          PolicyService policyService, UsageService usageService, CredentialService credentialService,
                          IntentGuardService intentGuardService, AuditService auditService,
                          PolicyShadowService shadowService, dev.auctora.oauth.OAuthBroker oauthBroker,
                          EventBus eventBus,
-                         ObjectMapper mapper, dev.auctora.config.AppProperties properties) {
+                         ObjectMapper mapper, dev.auctora.config.InstanceSettingsService settings) {
         this.jdbc = jdbc;
         this.jwtService = jwtService;
         this.tokenService = tokenService;
@@ -57,7 +57,7 @@ public class ActionService {
         this.oauthBroker = oauthBroker;
         this.eventBus = eventBus;
         this.mapper = mapper;
-        this.properties = properties;
+        this.settings = settings;
     }
 
     // ------------------------------------------------------------------ token verification
@@ -315,7 +315,7 @@ public class ActionService {
         String ws = claims.workspaceId();
         String id = Ids.uuid();
         OffsetDateTime now = Ids.now();
-        OffsetDateTime expiresAt = now.plusSeconds(properties.getApprovalTtlSeconds());
+        OffsetDateTime expiresAt = now.plusSeconds(settings.get().approvalTtlSeconds());
         String argsJson = toJson(args);
         String actionHash = CanonicalJson.actionHash(ws, claims.agentId(), tool.id(), tool.name(), args,
                 policy.id(), policy.version(), claims.jti());

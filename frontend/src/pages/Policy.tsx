@@ -14,6 +14,7 @@ import { api, errorMessage } from '../lib/api'
 import { useAuth, useWorkspaceId } from '../lib/auth'
 import { relativeTime } from '../lib/format'
 import type { Policy, PolicyRule, PolicyTestResult, Tool } from '../lib/types'
+import { CopilotPanel, ShadowPanel } from './PolicyAssist'
 import {
   Alert,
   Badge,
@@ -148,6 +149,11 @@ export default function PolicyPage() {
           onSaved={(message) => setSavedMessage(message)}
         />
       )}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <CopilotPanel ws={ws} isAdmin={isAdmin} />
+        <ShadowPanel ws={ws} isAdmin={isAdmin} />
+      </div>
 
       {history.length > 0 && (
         <Panel className="mt-4 p-5">

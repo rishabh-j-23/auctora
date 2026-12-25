@@ -100,6 +100,16 @@ and documentation updates.
 - `V6__oauth_pending.sql` (common) + `V7__oauth_pending_rls.sql` (PostgreSQL FORCE RLS); verified against
   a local mock OAuth provider in JUnit and prod-stack endpoint checks in Playwright.
 
+### M3.6 — Dashboard-managed configuration ✅ done
+- `GET/PUT /api/settings` (global admin gate) persists user-appropriate runtime configuration in
+  `instance_settings` (`V8__instance_settings.sql`); environment variables supply initial defaults and a
+  saved dashboard override takes precedence immediately without a restart.
+- Exposed in Settings: agent/approval TTLs, delegation max depth, DPoP toggle, rate limits, max body size,
+  audit-export endpoint/secret (write-only)/interval/batch size. Deployment secrets, Spring profile,
+  CORS origins and RLS stay environment-only.
+- Settings page also manages OAuth connectors (`/api/oauth/providers`, connect/disconnect); Policy page
+  exposes Policy Copilot and shadow mode; typed methods added to `@auctora/sdk` (dogfooded by the UI).
+
 ### Remaining M3 work
 OIDC/SSO for human login,
 horizontal scaling with a shared EventBus and external tool state, Python SDK and CLI,

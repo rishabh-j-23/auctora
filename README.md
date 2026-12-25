@@ -400,6 +400,12 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 
 ## Configuration
 
+Most runtime settings below (TTLs, DPoP, rate limits, body cap, delegation depth, audit export) can also be
+edited from the **Settings** page by a workspace admin and are persisted in the database; environment variables
+supply the initial defaults, and a saved dashboard override takes precedence immediately without a restart.
+Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, `AUCTORA_TRUST_PROXY_HEADERS`,
+`AUCTORA_RLS_ENABLED`) remain environment-only.
+
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP port |
@@ -435,7 +441,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 47 JUnit ITs (in-memory H2) + SDK + frontend, no Docker
+make test            # fast checks: 48 JUnit ITs (in-memory H2) + SDK + frontend, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -444,7 +450,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 47 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 48 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```
