@@ -172,11 +172,11 @@ export default function SettingsPage() {
               <h2 className="text-sm font-semibold text-white">Demo data</h2>
             </div>
             <p className="mb-3 text-[12.5px] leading-relaxed text-slate-400">
-              Customers CUS-1001–1004, orders 1042–1045 and tickets T-9001–T-9004 are an in-memory mock SaaS scoped to
-              this workspace. Resetting restores their initial balances and content. Scripted Playground scenarios reset
-              this workspace&apos;s demo data automatically each run.
+              Sample customers, orders, tickets and the seeded demo billing credential belong to this workspace and are
+              stored in PostgreSQL. Deleting removes all demo records and the seeded credential; Reset restores them.
+              Scripted Playground scenarios reset demo data automatically each run.
             </p>
-            <DemoReset ws={ws} />
+            <DemoReset ws={ws} isAdmin={isAdmin} />
           </Panel>
         </div>
       </div>
@@ -444,24 +444,59 @@ function WorkspaceNameForm({
   )
 }
 
-function DemoReset({ ws }: { ws: string }) {
+interface DemoStatus {
+  demoDataPresent: boolean
+  seededCredentialPresent: boolean
+}
+
+function DemoReset({ ws, isAdmin }: { ws: string; isAdmin: boolean }) {
   const queryClient = useQueryClient()
   const [message, setMessage] = useState<string | null>(null)
+  const status = useQuery({
+    queryKey: ['demo', ws],
+    queryFn: () => api<DemoStatus>(`/api/workspaces/${ws}/demo`),
+  })
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['demo', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['overview', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['credentials', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['tools', ws] })
+  }
   const reset = useMutation({
     mutationFn: () => api<{ ok: boolean; message: string }>(`/api/workspaces/${ws}/demo/reset`, { method: 'POST' }),
     onMutate: () => setMessage(null),
-    onSuccess: (result) => {
-      setMessage(result.message)
-      void queryClient.invalidateQueries({ queryKey: ['overview', ws] })
-      void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
-    },
+    onSuccess: (result) => { setMessage(result.message); invalidate() },
+    onError: (err) => setMessage(errorMessage(err)),
+  })
+  const remove = useMutation({
+    mutationFn: () => api<{ ok: boolean; message: string }>(`/api/workspaces/${ws}/demo`, { method: 'DELETE' }),
+    onMutate: () => setMessage(null),
+    onSuccess: (result) => { setMessage(result.message); invalidate() },
     onError: (err) => setMessage(errorMessage(err)),
   })
   return (
     <div>
-      <Button variant="secondary" size="sm" loading={reset.isPending} onClick={() => reset.mutate()}>
-        <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
-      </Button>
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-xs text-slate-400">Status:</span>
+        {status.data ? (
+          <Badge tone={status.data.demoDataPresent ? 'mint' : 'zinc'}>
+            {status.data.demoDataPresent ? 'Demo data present' : 'Demo data deleted'}
+          </Badge>
+        ) : (
+          <Skeleton className="h-5 w-28" />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" loading={reset.isPending} onClick={() => reset.mutate()}>
+          <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
+        </Button>
+        {isAdmin && status.data?.demoDataPresent && (
+          <Button variant="danger" size="sm" loading={remove.isPending} onClick={() => remove.mutate()}>
+            <Trash2 className="h-3.5 w-3.5" /> Delete demo data
+          </Button>
+        )}
+      </div>
       {message && <p className="mt-2 text-xs text-slate-400">{message}</p>}
     </div>
   )

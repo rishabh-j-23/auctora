@@ -45,6 +45,11 @@ heuristics, so they work with zero keys and are fully repeatable:
 After running the prompt-injection scenario, open **Approvals** and approve or deny the $45 refund. Approving
 executes it once and the Playground transcript resumes with the result; denying records why nothing moved.
 
+Demo data (sample SaaS records and the seeded demo credential) lives in PostgreSQL and is **deletable** from
+Settings → Demo data (or `DELETE /api/workspaces/{ws}/demo`); `Reset demo data` or running a scripted scenario
+restores it. The dashboard derives tools, scenarios, OAuth providers, sample dry-run arguments and demo status
+from the API rather than hardcoding demo IDs.
+
 ---
 
 ## Architecture
@@ -442,7 +447,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 51 JUnit ITs (in-memory H2) + SDK + frontend, no Docker
+make test            # fast checks: 52 JUnit ITs (in-memory H2) + SDK + frontend, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -451,7 +456,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 51 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 52 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```

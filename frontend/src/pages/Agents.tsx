@@ -57,7 +57,7 @@ export default function AgentsPage() {
   const [actionError, setActionError] = useState<string | null>(null)
 
   const [connectAgentId, setConnectAgentId] = useState<string>('')
-  const [intent, setIntent] = useState("Refund $42 for order 1042 — the accessory kit arrived damaged.")
+  const [intent, setIntent] = useState('')
   const [minted, setMinted] = useState<MintedToken | null>(null)
   const [connectError, setConnectError] = useState<string | null>(null)
 
@@ -132,9 +132,9 @@ export default function AgentsPage() {
     onError: (err) => setConnectError(errorMessage(err)),
   })
 
-  const exchangeSnippet = `# 1) Exchange agent credentials for a short-lived, intent-bound token\ncurl -s -X POST ${base}/api/v1/tokens \\\n  -H 'Content-Type: application/json' \\\n  -d '{"clientId":"${revealed?.clientId ?? '<CLIENT_ID>'}","clientSecret":"<CLIENT_SECRET>","intent":"Refund $42 for order 1042"}'`
+  const exchangeSnippet = `# 1) Exchange agent credentials for a short-lived, intent-bound token\ncurl -s -X POST ${base}/api/v1/tokens \\\n  -H 'Content-Type: application/json' \\\n  -d '{"clientId":"${revealed?.clientId ?? '<CLIENT_ID>'}","clientSecret":"<CLIENT_SECRET>","intent":"<HUMAN_INTENT>"}'`
 
-  const gatewaySnippet = `# 2) Call a tool through the gateway (ALLOW = 200, ASK = 202, DENY = 403)\ncurl -s -X POST ${base}/gateway/v1/actions \\\n  -H "Authorization: Bearer ${minted?.accessToken ?? '$AGENT_TOKEN'}" \\\n  -H 'Content-Type: application/json' \\\n  -d '{"tool":"billing.issue_refund","arguments":{"orderId":"1042","amount":42,"reason":"Damaged accessory kit"}}'`
+  const gatewaySnippet = `# 2) Call a tool through the gateway (ALLOW = 200, ASK = 202, DENY = 403)\ncurl -s -X POST ${base}/gateway/v1/actions \\\n  -H "Authorization: Bearer ${minted?.accessToken ?? '$AGENT_TOKEN'}" \\\n  -H 'Content-Type: application/json' \\\n  -d '{"tool":"<TOOL_NAME>","arguments":{}}'`
 
   const mcpSnippet = JSON.stringify(
     {

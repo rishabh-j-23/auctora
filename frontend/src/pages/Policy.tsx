@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Beaker,
@@ -44,6 +44,18 @@ interface Draft {
   maxActionsPerDay: number
   maxDailyAmount: number
   rules: RuleDraft[]
+}
+
+/** Builds sample arguments from a tool's input schema instead of hardcoding demo data. */
+function sampleArgs(tool?: Tool): string {
+  const schema = tool?.inputSchema as { properties?: Record<string, { type?: string }> } | undefined
+  const out: Record<string, unknown> = {}
+  for (const [key, prop] of Object.entries(schema?.properties ?? {})) {
+    if (prop.type === 'number' || prop.type === 'integer') out[key] = 10
+    else if (prop.type === 'boolean') out[key] = true
+    else out[key] = `<${key}>`
+  }
+  return JSON.stringify(out, null, 2)
 }
 
 let keyCounter = 0
@@ -205,8 +217,14 @@ function PolicyEditor({
   const [draft, setDraft] = useState<Draft>(() => toDraft(policy))
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  const [testTool, setTestTool] = useState('billing.issue_refund')
-  const [testArgs, setTestArgs] = useState('{\n  "orderId": "1042",\n  "amount": 90,\n  "reason": "Damaged accessory kit"\n}')
+  const [testTool, setTestTool] = useState('')
+  const [testArgs, setTestArgs] = useState('{}')
+  useEffect(() => {
+    if (testTool || tools.length === 0) return
+    const first = tools.find((t) => t.enabled) ?? tools[0]
+    setTestTool(first.name)
+    setTestArgs(sampleArgs(first))
+  }, [tools, testTool])
   const [testError, setTestError] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<PolicyTestResult | null>(null)
 
@@ -469,7 +487,16 @@ function PolicyEditor({
               <label className="label" htmlFor="test-tool">
                 Tool
               </label>
-              <select id="test-tool" className="input" value={testTool} onChange={(e) => setTestTool(e.target.value)}>
+              <select
+                id="test-tool"
+                className="input"
+                value={testTool}
+                onChange={(e) => {
+                  const name = e.target.value
+                  setTestTool(name)
+                  setTestArgs(sampleArgs(tools.find((t) => t.name === name)))
+                }}
+              >
                 {(tools.length > 0 ? tools.map((t) => t.name) : [testTool]).map((name) => (
                   <option key={name} value={name}>
                     {name}
@@ -543,7 +570,7 @@ function PolicyEditor({
           </p>
           <JsonBlock
             maxHeight=""
-            value={`# every condition on the rule must be true\nargs.amount <= 100\nargs.amount > 100 && args.amount <= 500\nargs.orderId == '1042'\ntool.name == 'billing.issue_refund'`}
+            value={`# every condition on the rule must be true\nargs.amount <= 100\nargs.amount > 100 && args.amount <= 500\nargs.orderId == '<ORDER_ID>'\ntool.name == '<TOOL_NAME>'`}
             className="whitespace-pre-wrap"
           />
           <p className="mt-3 text-[12px] leading-relaxed text-slate-500">

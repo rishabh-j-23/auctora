@@ -53,6 +53,29 @@ public class MockSaasService {
         });
     }
 
+    /** Deletes all demo records without re-seeding on the next read. */
+    public void clear(String workspaceId) {
+        transactions.executeWithoutResult(status -> save(workspaceId,
+                new MockState(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>())));
+    }
+
+    public boolean hasData(String workspaceId) {
+        String json = jdbc.sql("""
+                        SELECT data FROM mock_saas_state
+                        WHERE workspace_id = :ws AND collection = :c AND entity_id = :e
+                        """)
+                .param("ws", workspaceId).param("c", COLLECTION).param("e", ENTITY)
+                .query(String.class).optional().orElse(null);
+        // No row yet means the next tool call will auto-seed the demo workspace.
+        if (json == null) return true;
+        try {
+            MockState state = mapper.readValue(json, MockState.class);
+            return !state.customers().isEmpty() || !state.orders().isEmpty() || !state.tickets().isEmpty();
+        } catch (JsonProcessingException ex) {
+            return false;
+        }
+    }
+
     public Map<String, Object> getCustomer(Map<String, Object> args) {
         String workspaceId = String.valueOf(args.get("_workspace"));
         String customerId = str(args.get("customerId"));

@@ -92,6 +92,7 @@ export default function PlaygroundPage() {
 
   const session = activeId ? sessionQuery.data : undefined
   const activeScenario = catalogQuery.data?.scenarios.find((s) => s.id === session?.scenario) ?? null
+  const escalationScenario = catalogQuery.data?.scenarios.find((s) => s.requiresApproval)
 
   const invalidateLists = (sid?: string) => {
     void queryClient.invalidateQueries({ queryKey: wsKey(ws, 'sessions') })
@@ -393,9 +394,8 @@ export default function PlaygroundPage() {
                 <div>
                   <div className="text-sm font-medium text-slate-200">Start with a scripted scenario</div>
                   <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
-                    Try <span className="text-slate-300">“Prompt injection hidden in ticket T-9001”</span> to watch a
-                    poisoned support ticket get blocked by policy and escalated to you by the Intent Guard — no API key
-                    needed.
+                    Try <span className="text-slate-300">"{escalationScenario?.title ?? 'a scripted scenario'}"</span> to
+                    watch a call escalated to you by the Intent Guard - no API key needed.
                   </p>
                 </div>
                 <Button
@@ -499,7 +499,7 @@ export default function PlaygroundPage() {
                     ? 'Add an LLM key in Settings to chat with a live model…'
                     : awaitingApproval
                       ? 'Waiting for an approval decision…'
-                      : 'Ask the agent — e.g. “Refund $30 for order 1042 because the item arrived scratched.”'
+                      : 'Ask the agent to perform an action within your stated intent.'
                 }
                 className="input max-h-36 min-h-[52px] flex-1 resize-y"
               />

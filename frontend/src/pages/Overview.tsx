@@ -9,6 +9,7 @@ import {
   Inbox,
   KeyRound,
   RefreshCw,
+  Trash2,
   ScrollText,
   ShieldAlert,
   ShieldCheck,
@@ -36,7 +37,7 @@ const pipeline = [
 
 export default function OverviewPage() {
   const ws = useWorkspaceId()
-  const { workspace } = useAuth()
+  const { workspace, isAdmin } = useAuth()
   const queryClient = useQueryClient()
 
   const { data, isLoading, error } = useQuery({
@@ -49,12 +50,26 @@ export default function OverviewPage() {
     mutationFn: () => api<VerifyResult>(`/api/workspaces/${ws}/audit/verify`, { method: 'POST' }),
   })
 
+  const demoStatus = useQuery({
+    queryKey: ['demo', ws],
+    queryFn: () => api<{ demoDataPresent: boolean; seededCredentialPresent: boolean }>(`/api/workspaces/${ws}/demo`),
+  })
+
+  const invalidateDemo = () => {
+    void queryClient.invalidateQueries({ queryKey: ['demo', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['overview', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['credentials', ws] })
+    void queryClient.invalidateQueries({ queryKey: ['tools', ws] })
+  }
+
   const resetDemo = useMutation({
     mutationFn: () => api<{ ok: boolean; message: string }>(`/api/workspaces/${ws}/demo/reset`, { method: 'POST' }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['overview', ws] })
-      void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
-    },
+    onSuccess: invalidateDemo,
+  })
+  const deleteDemo = useMutation({
+    mutationFn: () => api<{ ok: boolean; message: string }>(`/api/workspaces/${ws}/demo`, { method: 'DELETE' }),
+    onSuccess: invalidateDemo,
   })
 
   if (isLoading) {
@@ -315,15 +330,28 @@ export default function OverviewPage() {
               <KeyRound className="h-4 w-4 text-sky-300" /> Demo data
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-slate-400">
-              Orders 1042–1045 and tickets T-9001–T-9004 are an in-memory mock SaaS. Reset them to their initial state at
-              any time.
+              Sample SaaS records and the seeded demo credential live in PostgreSQL for this workspace.
+              Delete them to start clean, or reset to restore their initial state.
             </p>
-            <div className="mt-3 flex items-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              {demoStatus.data && (
+                <Badge tone={demoStatus.data.demoDataPresent ? 'mint' : 'zinc'}>
+                  {demoStatus.data.demoDataPresent ? 'Demo data present' : 'Demo data deleted'}
+                </Badge>
+              )}
               <Button size="sm" variant="secondary" loading={resetDemo.isPending} onClick={() => resetDemo.mutate()}>
                 <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
               </Button>
+              {isAdmin && demoStatus.data?.demoDataPresent && (
+                <Button size="sm" variant="danger" loading={deleteDemo.isPending} onClick={() => deleteDemo.mutate()}>
+                  <Trash2 className="h-3.5 w-3.5" /> Delete demo data
+                </Button>
+              )}
               {resetDemo.isSuccess && <span className="text-xs text-emerald-300">Reset complete</span>}
-              {resetDemo.error && <span className="text-xs text-rose-300">{errorMessage(resetDemo.error)}</span>}
+              {deleteDemo.isSuccess && <span className="text-xs text-emerald-300">Demo data deleted</span>}
+              {(resetDemo.error || deleteDemo.error) && (
+                <span className="text-xs text-rose-300">{errorMessage(resetDemo.error || deleteDemo.error)}</span>
+              )}
             </div>
           </Panel>
         </div>

@@ -369,7 +369,7 @@ export default function Layout() {
             <input
               id="new-workspace-name"
               className="input"
-              placeholder="e.g. Acme Support"
+              placeholder="e.g. Support Team"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               autoFocus

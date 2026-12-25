@@ -41,11 +41,13 @@ public class PlaygroundService {
     private final ApprovalService approvalService;
     private final LlmService llmService;
     private final MockSaasService mockSaas;
+    private final CredentialService credentialService;
     private final AuditService auditService;
 
     public PlaygroundService(JdbcClient jdbc, ObjectMapper mapper, AgentService agentService, ToolService toolService,
                              TokenService tokenService, ActionService actionService, ApprovalService approvalService,
-                             LlmService llmService, MockSaasService mockSaas, AuditService auditService) {
+                             LlmService llmService, MockSaasService mockSaas, CredentialService credentialService,
+                             AuditService auditService) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.agentService = agentService;
@@ -55,6 +57,7 @@ public class PlaygroundService {
         this.approvalService = approvalService;
         this.llmService = llmService;
         this.mockSaas = mockSaas;
+        this.credentialService = credentialService;
         this.auditService = auditService;
     }
 
@@ -167,13 +170,49 @@ public class PlaygroundService {
         }
     }
 
+    public Map<String, Object> demoStatus(String workspaceId) {
+        return Map.of(
+                "demoDataPresent", mockSaas.hasData(workspaceId),
+                "seededCredentialPresent", seededCredentialId(workspaceId) != null);
+    }
+
+    /** Deletes demo SaaS records and the seeded demo credential; does not re-seed on next read. */
+    @Transactional
+    public Map<String, Object> deleteDemoData(String workspaceId, String userId) {
+        mockSaas.clear(workspaceId);
+        String credentialId = seededCredentialId(workspaceId);
+        if (credentialId != null) {
+            jdbc.sql("UPDATE tools SET credential_id = NULL WHERE workspace_id = :ws AND credential_id = :id")
+                    .param("ws", workspaceId).param("id", credentialId).update();
+            jdbc.sql("DELETE FROM credentials WHERE workspace_id = :ws AND id = :id")
+                    .param("ws", workspaceId).param("id", credentialId).update();
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("deletedBy", userId);
+        payload.put("removedSeededCredential", credentialId != null);
+        auditService.log(workspaceId, "demo.deleted", payload);
+        return Map.of("ok", true,
+                "message", "Demo data deleted. Reset or running a scripted scenario restores it.");
+    }
+
     @Transactional
     public Map<String, Object> resetDemoData(String workspaceId, String userId) {
         mockSaas.reset(workspaceId);
+        if (seededCredentialId(workspaceId) == null) {
+            String credentialId = credentialService.createSeedCredential(workspaceId, "Billing API (demo)",
+                    "API_KEY", CryptoService.randomSecret("demo_billing_", 18));
+            jdbc.sql("UPDATE tools SET credential_id = :cred WHERE workspace_id = :ws AND name = 'billing.issue_refund'")
+                    .param("cred", credentialId).param("ws", workspaceId).update();
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("resetBy", userId);
         auditService.log(workspaceId, "demo.reset", payload);
         return Map.of("ok", true, "message", "Demo orders and tickets were reset to their initial state.");
+    }
+
+    private String seededCredentialId(String workspaceId) {
+        return jdbc.sql("SELECT id FROM credentials WHERE workspace_id = :ws AND name = 'Billing API (demo)'")
+                .param("ws", workspaceId).query(String.class).optional().orElse(null);
     }
 
     // ------------------------------------------------------------------ scripted scenarios

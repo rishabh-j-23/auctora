@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,6 +93,18 @@ public class PlaygroundController {
                                                 @PathVariable String sessionId) {
         accessService.requireMember(user.id(), workspaceId);
         return playgroundService.resume(workspaceId, user.id(), sessionId);
+    }
+
+    @GetMapping("/demo")
+    public Map<String, Object> demoStatus(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId) {
+        accessService.requireMember(user.id(), workspaceId);
+        return playgroundService.demoStatus(workspaceId);
+    }
+
+    @DeleteMapping("/demo")
+    public Map<String, Object> deleteDemo(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId) {
+        accessService.requireAdmin(user.id(), workspaceId);
+        return playgroundService.deleteDemoData(workspaceId, user.id());
     }
 
     @PostMapping("/demo/reset")

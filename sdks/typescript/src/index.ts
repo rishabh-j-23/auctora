@@ -465,4 +465,16 @@ export class AuctoraClient {
   disconnectOAuth(workspaceId: string, provider: string): Promise<{ disconnected: boolean; provider: string }> {
     return this.request('DELETE', `/api/workspaces/${workspaceId}/oauth/${provider}`)
   }
+
+  demoStatus(workspaceId: string): Promise<{ demoDataPresent: boolean; seededCredentialPresent: boolean }> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/demo`)
+  }
+
+  deleteDemoData(workspaceId: string): Promise<{ ok: boolean; message: string }> {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/demo`)
+  }
+
+  resetDemoData(workspaceId: string): Promise<{ ok: boolean; message: string }> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/demo/reset`, { body: {} })
+  }
 }

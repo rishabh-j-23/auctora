@@ -201,3 +201,12 @@ class AuctoraClient:
 
     def disconnect_oauth(self, workspace_id: str, provider: str) -> dict[str, Any]:
         return self.request("DELETE", f"/api/workspaces/{workspace_id}/oauth/{provider}")
+
+    def demo_status(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/demo")
+
+    def delete_demo_data(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("DELETE", f"/api/workspaces/{workspace_id}/demo")
+
+    def reset_demo_data(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/demo/reset", body={})
