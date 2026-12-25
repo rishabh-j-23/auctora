@@ -411,11 +411,12 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 
 ## Configuration
 
-Most runtime settings below (TTLs, DPoP, rate limits, body cap, delegation depth, audit export) can also be
-edited from the **Settings** page by a workspace admin and are persisted in the database; environment variables
+Most runtime settings below (TTLs, DPoP, body cap, delegation depth, audit export, OAuth callback/providers)
+can be edited from the **Settings** page by the OWNER and are persisted in the database; environment variables
 supply the initial defaults, and a saved dashboard override takes precedence immediately without a restart.
+**Rate limits are always enforced by the server** (`AUCTORA_RATE_LIMIT_*` env only; never user-editable).
 Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, `AUCTORA_TRUST_PROXY_HEADERS`,
-`AUCTORA_RLS_ENABLED`) remain environment-only.
+`AUCTORA_RLS_ENABLED`) also remain environment-only.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -427,9 +428,8 @@ Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, 
 | `AUCTORA_TOKEN_TTL` | `900` | Agent access token lifetime (seconds) |
 | `AUCTORA_APPROVAL_TTL` | `300` | Pending approval lifetime (seconds) |
 | `AUCTORA_FRONTEND_ORIGIN` | dev: `http://localhost:5173`; prod: unset (same-origin) | CORS origin; in `prod` the only cross-origin origin allowed (`dev` additionally always allows the two Vite origins) |
-| `AUCTORA_RATE_LIMIT_ENABLED` | `true` | Enable in-memory per-client rate limits (disabled in the `test` profile) |
-| `AUCTORA_RATE_LIMIT_WINDOW_SECONDS` | `60` | Fixed window for all rate-limit buckets |
-| `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `60` / `60` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
+| `AUCTORA_RATE_LIMIT_WINDOW_SECONDS` | `60` | Server-enforced fixed window (always on, OWNER cannot disable or change in the dashboard) |
+| `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `120` / `120` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
 | `AUCTORA_MAX_BODY_BYTES` | `262144` | Maximum JSON/form request body size (bytes); larger requests get `413 payload_too_large` |
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |

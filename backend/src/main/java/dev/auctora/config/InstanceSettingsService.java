@@ -1,5 +1,6 @@
 package dev.auctora.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.ApiException;
@@ -13,10 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 /**
- * Dashboard-editable instance configuration persisted in {@code instance_settings}.
- * Environment variables supply the initial defaults; a saved dashboard override takes precedence
- * for all runtime consumers until cleared. Deployment secrets (JWT/master/DB), Spring profile,
- * CORS origins and PostgreSQL RLS remain environment-only.
+ * Dashboard-editable instance configuration persisted in {@code instance_settings} for the OWNER.
+ * Environment variables supply initial defaults; saved overrides take precedence immediately.
+ * Rate limits and deployment secrets are deliberately NOT here: they are server-enforced only.
  */
 @Service
 public class InstanceSettingsService {
@@ -38,9 +38,7 @@ public class InstanceSettingsService {
         Config value = current;
         if (value == null) {
             synchronized (this) {
-                if (current == null) {
-                    current = load();
-                }
+                if (current == null) current = load();
                 value = current;
             }
         }
@@ -57,18 +55,11 @@ public class InstanceSettingsService {
         int approvalTtl = between(request.approvalTtlSeconds(), base.approvalTtlSeconds(), 30, 86_400, "approvalTtlSeconds");
         int maxDepth = between(request.delegationMaxDepth(), base.delegationMaxDepth(), 1, 8, "delegationMaxDepth");
         boolean dpop = request.dpopEnabled() == null ? base.dpopEnabled() : request.dpopEnabled();
-        boolean rateEnabled = request.rateLimitEnabled() == null ? base.rateLimitEnabled() : request.rateLimitEnabled();
-        int window = between(request.rateLimitWindowSeconds(), base.rateLimitWindowSeconds(), 10, 3600, "rateLimitWindowSeconds");
-        int authRate = between(request.authPerMinute(), base.authPerMinute(), 1, 10_000, "authPerMinute");
-        int exchangeRate = between(request.tokenExchangePerMinute(), base.tokenExchangePerMinute(), 1, 10_000, "tokenExchangePerMinute");
-        int gatewayRate = between(request.gatewayPerMinute(), base.gatewayPerMinute(), 1, 50_000, "gatewayPerMinute");
-        int apiRate = between(request.apiPerMinute(), base.apiPerMinute(), 1, 50_000, "apiPerMinute");
         int maxBody = between(request.maxBodyBytes(), base.maxBodyBytes(), 4096, 2_000_000, "maxBodyBytes");
         String exportUrl = request.auditExportUrl() == null ? base.auditExportUrl() : request.auditExportUrl().trim();
         validateExportUrl(exportUrl);
         String exportSecret = (request.auditExportSecret() == null || request.auditExportSecret().isBlank())
-                ? base.auditExportSecret()
-                : request.auditExportSecret();
+                ? base.auditExportSecret() : request.auditExportSecret();
         int exportInterval = between(request.auditExportIntervalSeconds(), base.auditExportIntervalSeconds(), 10, 86_400, "auditExportIntervalSeconds");
         int exportInitialDelay = between(request.auditExportInitialDelaySeconds(), base.auditExportInitialDelaySeconds(), 0, 86_400, "auditExportInitialDelaySeconds");
         int exportBatch = between(request.auditExportBatchSize(), base.auditExportBatchSize(), 1, 1000, "auditExportBatchSize");
@@ -76,15 +67,13 @@ public class InstanceSettingsService {
                 ? base.oauthRedirectUri() : request.oauthRedirectUri().trim();
         int oauthStateTtl = between(request.oauthStateTtlSeconds(), base.oauthStateTtlSeconds(), 30, 3600, "oauthStateTtlSeconds");
 
-        Config updated = new Config(tokenTtl, approvalTtl, maxDepth, dpop,
-                rateEnabled, window, authRate, exchangeRate, gatewayRate, apiRate,
-                maxBody, exportUrl, exportSecret, exportInterval, exportInitialDelay, exportBatch,
+        Config updated = new Config(tokenTtl, approvalTtl, maxDepth, dpop, maxBody,
+                exportUrl, exportSecret, exportInterval, exportInitialDelay, exportBatch,
                 oauthRedirectUri, oauthStateTtl);
-        String json = toJson(updated);
         jdbc.sql("DELETE FROM instance_settings WHERE id = :id").param("id", ROW_ID).update();
         jdbc.sql("INSERT INTO instance_settings (id, config, updated_by, updated_at) VALUES (:id, :config, :by, :at)")
                 .param("id", ROW_ID)
-                .param("config", json)
+                .param("config", toJson(updated))
                 .param("by", userId)
                 .param("at", Ids.now())
                 .update();
@@ -106,21 +95,15 @@ public class InstanceSettingsService {
 
     private SettingsView view(Config c) {
         return new SettingsView(c.tokenTtlSeconds(), c.approvalTtlSeconds(), c.delegationMaxDepth(), c.dpopEnabled(),
-                c.rateLimitEnabled(), c.rateLimitWindowSeconds(), c.authPerMinute(), c.tokenExchangePerMinute(),
-                c.gatewayPerMinute(), c.apiPerMinute(), c.maxBodyBytes(), c.auditExportUrl(),
-                !c.auditExportSecret().isBlank(), c.auditExportIntervalSeconds(),
-                c.auditExportInitialDelaySeconds(), c.auditExportBatchSize(),
+                c.maxBodyBytes(), c.auditExportUrl(), !c.auditExportSecret().isBlank(),
+                c.auditExportIntervalSeconds(), c.auditExportInitialDelaySeconds(), c.auditExportBatchSize(),
                 c.oauthRedirectUri(), c.oauthStateTtlSeconds());
     }
 
     private Config load() {
         Optional<String> stored = jdbc.sql("SELECT config FROM instance_settings WHERE id = :id")
-                .param("id", ROW_ID)
-                .query(String.class)
-                .optional();
-        if (stored.isEmpty()) {
-            return fromDefaults();
-        }
+                .param("id", ROW_ID).query(String.class).optional();
+        if (stored.isEmpty()) return fromDefaults();
         try {
             return mapper.readValue(stored.get(), Config.class);
         } catch (JsonProcessingException ex) {
@@ -130,30 +113,22 @@ public class InstanceSettingsService {
     }
 
     private Config fromDefaults() {
-        AppProperties.RateLimit r = defaults.getRateLimit();
         AppProperties.Request req = defaults.getRequest();
         AppProperties.AuditExport e = defaults.getAuditExport();
         return new Config((int) defaults.getTokenTtlSeconds(), (int) defaults.getApprovalTtlSeconds(),
-                defaults.getDelegationMaxDepth(), defaults.isDpopEnabled(),
-                r.isEnabled(), (int) r.getWindowSeconds(), r.getAuthPerMinute(), r.getTokenExchangePerMinute(),
-                r.getGatewayPerMinute(), r.getApiPerMinute(), req.getMaxBodyBytes(),
-                e.getUrl(), e.getSecret(), (int) e.getIntervalSeconds(), (int) e.getInitialDelaySeconds(),
-                e.getBatchSize(), "", 600);
+                defaults.getDelegationMaxDepth(), defaults.isDpopEnabled(), req.getMaxBodyBytes(),
+                e.getUrl(), e.getSecret(), (int) e.getIntervalSeconds(),
+                (int) e.getInitialDelaySeconds(), e.getBatchSize(), "", 600);
     }
 
     private String toJson(Config c) {
-        try {
-            return mapper.writeValueAsString(c);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(e);
-        }
+        try { return mapper.writeValueAsString(c); } catch (JsonProcessingException e) { throw new IllegalStateException(e); }
     }
 
     private static int between(Integer supplied, int fallback, int min, int max, String name) {
         int value = supplied == null ? fallback : supplied;
         if (value < min || value > max) {
-            throw ApiException.badRequest("invalid_settings",
-                    name + " must be between " + min + " and " + max + ".");
+            throw ApiException.badRequest("invalid_settings", name + " must be between " + min + " and " + max + ".");
         }
         return value;
     }
@@ -168,31 +143,26 @@ public class InstanceSettingsService {
     }
 
     /** Internal runtime configuration; contains the write-only audit-export secret. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Config(
             int tokenTtlSeconds, int approvalTtlSeconds, int delegationMaxDepth, boolean dpopEnabled,
-            boolean rateLimitEnabled, int rateLimitWindowSeconds, int authPerMinute,
-            int tokenExchangePerMinute, int gatewayPerMinute, int apiPerMinute, int maxBodyBytes,
-            String auditExportUrl, String auditExportSecret, int auditExportIntervalSeconds,
-            int auditExportInitialDelaySeconds, int auditExportBatchSize,
+            int maxBodyBytes, String auditExportUrl, String auditExportSecret,
+            int auditExportIntervalSeconds, int auditExportInitialDelaySeconds, int auditExportBatchSize,
             String oauthRedirectUri, int oauthStateTtlSeconds) {
     }
 
-    /** Public API/DTO: never exposes the audit-export secret. */
+    /** Public OWNER API/DTO: never exposes secrets. */
     public record SettingsView(
             int tokenTtlSeconds, int approvalTtlSeconds, int delegationMaxDepth, boolean dpopEnabled,
-            boolean rateLimitEnabled, int rateLimitWindowSeconds, int authPerMinute,
-            int tokenExchangePerMinute, int gatewayPerMinute, int apiPerMinute, int maxBodyBytes,
-            String auditExportUrl, boolean auditExportSecretConfigured, int auditExportIntervalSeconds,
-            int auditExportInitialDelaySeconds, int auditExportBatchSize,
+            int maxBodyBytes, String auditExportUrl, boolean auditExportSecretConfigured,
+            int auditExportIntervalSeconds, int auditExportInitialDelaySeconds, int auditExportBatchSize,
             String oauthRedirectUri, int oauthStateTtlSeconds) {
     }
 
     public record SettingsUpdate(
             Integer tokenTtlSeconds, Integer approvalTtlSeconds, Integer delegationMaxDepth, Boolean dpopEnabled,
-            Boolean rateLimitEnabled, Integer rateLimitWindowSeconds, Integer authPerMinute,
-            Integer tokenExchangePerMinute, Integer gatewayPerMinute, Integer apiPerMinute, Integer maxBodyBytes,
-            String auditExportUrl, String auditExportSecret, Integer auditExportIntervalSeconds,
-            Integer auditExportInitialDelaySeconds, Integer auditExportBatchSize,
+            Integer maxBodyBytes, String auditExportUrl, String auditExportSecret,
+            Integer auditExportIntervalSeconds, Integer auditExportInitialDelaySeconds, Integer auditExportBatchSize,
             String oauthRedirectUri, Integer oauthStateTtlSeconds) {
     }
 }

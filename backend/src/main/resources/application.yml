@@ -39,11 +39,11 @@ auctora:
   delegation-max-depth: ${AUCTORA_DELEGATION_MAX_DEPTH:3}
   request:
     max-body-bytes: ${AUCTORA_MAX_BODY_BYTES:262144}
+  # Server-enforced rate limits (always on; not editable from the dashboard).
   rate-limit:
-    enabled: ${AUCTORA_RATE_LIMIT_ENABLED:true}
     window-seconds: ${AUCTORA_RATE_LIMIT_WINDOW_SECONDS:60}
-    auth-per-minute: ${AUCTORA_RATE_LIMIT_AUTH:60}
-    token-exchange-per-minute: ${AUCTORA_RATE_LIMIT_TOKEN_EXCHANGE:60}
+    auth-per-minute: ${AUCTORA_RATE_LIMIT_AUTH:120}
+    token-exchange-per-minute: ${AUCTORA_RATE_LIMIT_TOKEN_EXCHANGE:120}
     gateway-per-minute: ${AUCTORA_RATE_LIMIT_GATEWAY:300}
     api-per-minute: ${AUCTORA_RATE_LIMIT_API:600}
   oidc:

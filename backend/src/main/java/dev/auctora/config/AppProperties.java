@@ -121,20 +121,11 @@ public class AppProperties {
     }
 
     public static class RateLimit {
-        private boolean enabled = true;
         private long windowSeconds = 60;
         private int authPerMinute = 60;
         private int tokenExchangePerMinute = 60;
         private int gatewayPerMinute = 300;
         private int apiPerMinute = 600;
-
-        public boolean isEnabled() {
-            return enabled;
-        }
-
-        public void setEnabled(boolean enabled) {
-            this.enabled = enabled;
-        }
 
         public long getWindowSeconds() {
             return windowSeconds;

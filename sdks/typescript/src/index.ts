@@ -19,12 +19,6 @@ export interface InstanceSettings {
   approvalTtlSeconds: number
   delegationMaxDepth: number
   dpopEnabled: boolean
-  rateLimitEnabled: boolean
-  rateLimitWindowSeconds: number
-  authPerMinute: number
-  tokenExchangePerMinute: number
-  gatewayPerMinute: number
-  apiPerMinute: number
   maxBodyBytes: number
   auditExportUrl: string
   auditExportSecretConfigured: boolean

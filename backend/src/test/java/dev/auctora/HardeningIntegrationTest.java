@@ -24,7 +24,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @TestPropertySource(properties = {
-        "auctora.rate-limit.enabled=true",
         "auctora.rate-limit.window-seconds=60",
         "auctora.rate-limit.auth-per-minute=2",
         "auctora.rate-limit.token-exchange-per-minute=2",

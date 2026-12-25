@@ -17,8 +17,13 @@ auctora:
   rls-enabled: false
   # Rate limiting is verified in HardeningIntegrationTest; disabled for the standard suite
   # so many tests sharing one client IP cannot interfere with each other.
+  # Server-enforced limits stay on; tests use generous buckets (HardeningIntegrationTest overrides tightly).
   rate-limit:
-    enabled: false
+    window-seconds: 60
+    auth-per-minute: 10000
+    token-exchange-per-minute: 10000
+    gateway-per-minute: 10000
+    api-per-minute: 10000
 
 logging:
   level:

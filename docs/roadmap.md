@@ -155,6 +155,11 @@ and documentation updates.
 - No bundled OAuth provider presets (GitHub/Google URLs/scopes removed): any provider is registered by
   operators via `AUCTORA_OAUTH_<NAME>_*` variables.
 
+### M4.4 — Server-enforced rate limits ✅ done
+- Removed rate-limit enable/window/bucket fields from `/api/settings`, the dashboard, and both SDKs.
+  `HardeningFilter` always enforces fixed-window per-client limits from server-level `AUCTORA_RATE_LIMIT_*`
+  configuration (no user-facing toggle).
+
 ### M4.3 — OWNER-managed OAuth providers ✅ done
 - Removed remaining `AUCTORA_OAUTH_*` environment configuration; OAuth providers (client ID, encrypted
   client secret, authorize/token/user-info/revoke URLs, scopes) and the callback URL/state TTL are stored

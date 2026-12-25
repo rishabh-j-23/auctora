@@ -64,10 +64,12 @@ public class HardeningFilter extends OncePerRequestFilter {
         }
 
         Bucket bucket = apiPath ? bucketFor(path) : null;
-        if (bucket != null && config.rateLimitEnabled()) {
-            Duration window = Duration.ofSeconds(config.rateLimitWindowSeconds());
+        // Rate limits are server-enforced: never user-editable via the dashboard.
+        AppProperties.RateLimit limits = properties.getRateLimit();
+        if (bucket != null) {
+            Duration window = Duration.ofSeconds(limits.getWindowSeconds());
             RateLimitService.Decision decision = rateLimiter.check(
-                    bucket.name() + ":" + clientIp(request), bucket.limit(config), window);
+                    bucket.name() + ":" + clientIp(request), bucket.limit(limits), window);
             response.setHeader("X-RateLimit-Limit", String.valueOf(decision.limit()));
             response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
             response.setHeader("X-RateLimit-Reset",
@@ -120,12 +122,12 @@ public class HardeningFilter extends OncePerRequestFilter {
     private enum Bucket {
         AUTH, TOKEN_EXCHANGE, GATEWAY, API;
 
-        int limit(InstanceSettingsService.Config config) {
+        int limit(AppProperties.RateLimit limits) {
             return switch (this) {
-                case AUTH -> config.authPerMinute();
-                case TOKEN_EXCHANGE -> config.tokenExchangePerMinute();
-                case GATEWAY -> config.gatewayPerMinute();
-                case API -> config.apiPerMinute();
+                case AUTH -> limits.getAuthPerMinute();
+                case TOKEN_EXCHANGE -> limits.getTokenExchangePerMinute();
+                case GATEWAY -> limits.getGatewayPerMinute();
+                case API -> limits.getApiPerMinute();
             };
         }
     }

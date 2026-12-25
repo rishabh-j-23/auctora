@@ -70,12 +70,6 @@ function InstanceSettingsForm({
     approvalTtlSeconds: String(initial.approvalTtlSeconds),
     delegationMaxDepth: String(initial.delegationMaxDepth),
     dpopEnabled: initial.dpopEnabled,
-    rateLimitEnabled: initial.rateLimitEnabled,
-    rateLimitWindowSeconds: String(initial.rateLimitWindowSeconds),
-    authPerMinute: String(initial.authPerMinute),
-    tokenExchangePerMinute: String(initial.tokenExchangePerMinute),
-    gatewayPerMinute: String(initial.gatewayPerMinute),
-    apiPerMinute: String(initial.apiPerMinute),
     maxBodyBytes: String(initial.maxBodyBytes),
     auditExportUrl: initial.auditExportUrl,
     auditExportSecret: '',
@@ -95,12 +89,6 @@ function InstanceSettingsForm({
       approvalTtlSeconds: num(form.approvalTtlSeconds),
       delegationMaxDepth: num(form.delegationMaxDepth),
       dpopEnabled: form.dpopEnabled,
-      rateLimitEnabled: form.rateLimitEnabled,
-      rateLimitWindowSeconds: num(form.rateLimitWindowSeconds),
-      authPerMinute: num(form.authPerMinute),
-      tokenExchangePerMinute: num(form.tokenExchangePerMinute),
-      gatewayPerMinute: num(form.gatewayPerMinute),
-      apiPerMinute: num(form.apiPerMinute),
       maxBodyBytes: num(form.maxBodyBytes),
       auditExportUrl: form.auditExportUrl.trim(),
       ...(form.auditExportSecret.trim() ? { auditExportSecret: form.auditExportSecret.trim() } : {}),
@@ -130,22 +118,8 @@ function InstanceSettingsForm({
       </label>
 
       <div className="border-t border-white/[0.06] pt-4">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">Edge limits</span>
-          <label className="flex items-center gap-2 text-xs text-slate-300">
-            <input type="checkbox" className="h-3.5 w-3.5 accent-emerald-400" checked={form.rateLimitEnabled}
-              disabled={saving} onChange={(e) => set('rateLimitEnabled', e.target.checked)} />
-            Enabled
-          </label>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <NumberField id="cfg-window" label="Window (s)" value={form.rateLimitWindowSeconds} onChange={(v) => set('rateLimitWindowSeconds', v)} disabled={saving || !form.rateLimitEnabled} />
-          <NumberField id="cfg-auth-rate" label="Auth / window" value={form.authPerMinute} onChange={(v) => set('authPerMinute', v)} disabled={saving || !form.rateLimitEnabled} />
-          <NumberField id="cfg-exchange-rate" label="Token exchange / window" value={form.tokenExchangePerMinute} onChange={(v) => set('tokenExchangePerMinute', v)} disabled={saving || !form.rateLimitEnabled} />
-          <NumberField id="cfg-gateway-rate" label="Gateway / window" value={form.gatewayPerMinute} onChange={(v) => set('gatewayPerMinute', v)} disabled={saving || !form.rateLimitEnabled} />
-          <NumberField id="cfg-api-rate" label="API / window" value={form.apiPerMinute} onChange={(v) => set('apiPerMinute', v)} disabled={saving || !form.rateLimitEnabled} />
-          <NumberField id="cfg-max-body" label="Max body bytes" value={form.maxBodyBytes} onChange={(v) => set('maxBodyBytes', v)} disabled={saving} />
-        </div>
+        <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">Request size cap</div>
+        <NumberField id="cfg-max-body" label="Max body bytes" value={form.maxBodyBytes} onChange={(v) => set('maxBodyBytes', v)} disabled={saving} />
       </div>
 
       <div className="border-t border-white/[0.06] pt-4">

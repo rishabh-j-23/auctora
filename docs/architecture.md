@@ -490,7 +490,9 @@ optional and used only with the `dev` profile.
 ## 14. Design trade-offs and known limits
 
 - Shared state (M3.8): `workspace_events` + polling EventBus (~500 ms SSE latency, 1-hour retention) and
-  `mock_saas_state` JSON rows locked via `SELECT ... FOR UPDATE` allow multiple replicas. Rate-limit counters,
+  `mock_saas_state` JSON rows locked via `SELECT ... FOR UPDATE` allow multiple replicas. Rate limits are
+  server-enforced (`HardeningFilter`, `AUCTORA_RATE_LIMIT_*` env only — never exposed in `/api/settings`);
+  rate-limit counters,
   DPoP proof replay guard, and audit-export cursors remain per-JVM; enforce rate limits at the reverse proxy
   when scaling out.
 - PostgreSQL 16 is the only runtime database. Integration tests execute the same SQL against in-memory H2 in
