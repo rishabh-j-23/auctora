@@ -77,7 +77,7 @@ inherently weaker.
   (HMAC-SHA256). A leaked database snapshot does not reveal plaintext without the master key.
 - The broker injects plaintext only into the server-side tool invocation; it never enters tool arguments,
   results, transcripts, logs, or audit payloads. Audit records `credentialId`/`tool` metadata only. Tests and
-  the smoke script assert raw `demo_billing_…` values and `auc_sk_…` secrets never appear in audit or
+  the JUnit tests and Playwright E2E suite assert raw `demo_billing_…` values and `auc_sk_…` secrets never appear in audit or
   Playground transcripts.
 - Mock SaaS billing tools refuse to execute unless the broker presents the mapped credential; a misconfigured
   or missing credential fails closed.
@@ -113,7 +113,7 @@ responsibility. No DPoP / sender-constrained tokens in M1.
 - Every table except `users` carries `workspace_id`; every service query is filtered by the caller's workspace
   from an authorised membership check (human) or token claims (agent). Unknown or foreign IDs produce `404`,
   uniformly, including approvals, audit events, credentials, tools, agents, policies, and Playground sessions.
-- Integration tests and `scripts/smoke.ps1` exercise cross-tenant reads, approvals, and stale tokens.
+- Integration tests and `e2e/tests/` exercise cross-tenant reads, approvals, and stale tokens.
 
 **Residual risk:** PostgreSQL row-level security is **not** enabled in M1; isolation relies on application
 query discipline and code review. The `postgresql` Flyway location is a placeholder for future RLS/hardening.
@@ -165,7 +165,7 @@ status transition and commit, the transaction rolls back and the request stays `
 - Hash chain per workspace: each event commits to `prevHash`, workspace, sequence, type, timestamp and payload.
   Verification returns the first invalid sequence and the head hash. Export is append-ordered NDJSON.
 - Audit payloads are built from metadata, never from credentials, hashes, raw tokens, or full request headers.
-  Tests and smoke checks scan the audit API for secret patterns.
+  Tests and E2E specs scan the audit API for secret patterns.
 - `demo.reset` and mock SaaS resets do not delete audit events.
 
 **Residual risk:** the chain is tamper-evident only relative to a trusted head hash. Anyone with direct
@@ -258,7 +258,7 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.
-- `scripts/smoke.ps1` is a 59-check end-to-end run against a live server (fresh signup each run), including
+- `e2e/` is a Playwright + Docker Compose full-stack suite (18 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
   auditor checks for secret leakage and cross-tenant probes.
 - Both suites assert that raw credentials, agent secrets, and agent tokens never appear in audit or
   Playground output.

@@ -1,0 +1,19 @@
+{
+  "name": "auctora-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test tests/deployment.spec.ts tests/auth-and-tenants.spec.ts tests/playground.spec.ts tests/gateway.spec.ts tests/policy.spec.ts tests/revocation.spec.ts",
+    "test:ui": "playwright test tests/ui.spec.ts",
+    "stack:up": "node scripts/stack.mjs up",
+    "stack:down": "node scripts/stack.mjs down",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.0.0",
+    "typescript": "~5.8.3"
+  }
+}

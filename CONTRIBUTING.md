@@ -38,18 +38,17 @@ entire pipeline. Live Playground chat and the LLM Intent Guard are BYOK features
 
 ## Before you open a pull request
 
-Run the same checks as CI:
+Run the same checks as CI (or use the project-level `Makefile`, `make help` lists all targets):
 
 ```bash
-cd backend   && mvn -B test          # 33 integration tests, in-memory H2
-cd frontend  && npm run lint && npm run build
+make test            # 33 backend integration tests (in-memory H2) + frontend lint/build
+make test-e2e        # full-stack Playwright + Docker Compose suite (prod image, PostgreSQL, browser)
 ```
 
-And, if you changed gateway/API/UI behaviour, run the end-to-end smoke test against a fresh server:
-
-```powershell
-pwsh scripts/smoke.ps1 -BaseUrl http://localhost:8080
-```
+`make test-e2e` builds the production image, starts an isolated `prod`-profile Compose stack on port
+`18080` with fresh random secrets, and tears it down afterwards. Run `make test-e2e-ui` for just the
+browser flow or `make test-e2e-api` for just the API/deployment specs. To target an existing server,
+set `AUCTORA_E2E_EXTERNAL_URL` (or `make E2E_PORT=... test-e2e` to pick another port).
 
 If you touched `Dockerfile`, `docker-compose.yml`, or dependencies that affect packaging:
 
@@ -92,7 +91,9 @@ docker build -t auctora:dev .
 
 - If you change config env vars, endpoints, error codes, policy fields, or the approval state machine, update
   `README.md` and the relevant `docs/` page in the same PR.
-- `scripts/smoke.ps1` is the contract for the live demo; extend it when you add a user-visible flow.
+- `e2e/tests/` is the contract for the deployed demo; add or extend a Playwright spec when you add a
+  user-visible flow (prefer exercising it in the browser for UI changes and via the API client for
+  gateway/policy/backend changes).
 
 ## Adding a built-in tool
 

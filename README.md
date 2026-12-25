@@ -370,8 +370,8 @@ not match. Full syntax, precedence and the daily `maxActionsPerDay` / `maxDailyA
   cannot break login or token exchange.
 - Workspace secrets are AES-256-GCM encrypted at rest with per-record derived keys
   (`HKDF`-style HMAC-SHA256 derivation from `AUCTORA_MASTER_KEY`).
-- Audit events record metadata (credential id, tool, approval id), never secret values; tests and the smoke
-  script assert raw credentials, agent secrets and agent tokens never appear.
+- Audit events record metadata (credential id, tool, approval id), never secret values; the JUnit integration
+  tests and the Playwright E2E suite assert raw credentials, agent secrets and agent tokens never appear.
 - Startup checks warn loudly on development secrets in `dev` and fail fast in `prod` (or with
   `AUCTORA_REQUIRE_SECRETS=true`); `prod` also limits CORS to same-origin / one configured origin.
 
@@ -401,28 +401,36 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 
 ## Testing
 
-```powershell
-# Backend integration tests (JUnit 5 + MockMvc + in-memory H2; 33 tests, no Docker/LLM needed)
-cd backend
-mvn test
+The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
-# End-to-end smoke test against a running server (59 checks; signs up a fresh user)
-# Works against the dev server, the packaged jar, or docker compose.
-pwsh scripts/smoke.ps1 -BaseUrl http://localhost:8080
-
-# Frontend lint + type-check + production build
-cd frontend
-npm run lint
-npm run build
+```bash
+make test            # fast checks: 33 JUnit ITs (in-memory H2) + frontend lint/build, no Docker
+make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
+make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
+make build           # self-contained jar with the bundled dashboard
 ```
 
-The smoke script exercises seeded data, all four scripted scenarios, approval idempotency/conflicts, audit
-chain verification/export/secret hygiene, REST gateway ALLOW/DENY/ASK, Intent Guard escalation, MCP
-initialize/list/call/errors, policy dry-run/publish/history, agent disable/re-enable revocation, and
-cross-tenant isolation. Override the target with `-BaseUrl` or `AUCTORA_URL`.
+Or run each layer directly:
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build, and a
-Docker image build on every push and pull request.
+```bash
+cd backend  && mvn -B test                    # 33 JUnit 5 + MockMvc integration tests
+cd frontend && npm run lint && npm run build  # lint, type-check, production build
+cd e2e      && npm ci && npx playwright install chromium && npm test
+```
+
+The `e2e/` suite owns full-stack verification. Its Playwright global setup builds the production image,
+starts an isolated `prod`-profile Docker Compose stack on port `18080` with fresh random secrets, and tears
+it down (including its database volume) afterwards. It covers deployment/SPA/cache headers, signup and
+tenant isolation, all four scripted Playground scenarios, approval idempotency/conflicts, audit chain
+verify/export/secret hygiene, REST gateway ALLOW/DENY/ASK, Intent Guard escalation, MCP initialize/list/
+call/errors, policy dry-run/publish/history, agent disable/re-enable revocation, and a real Chromium
+browser flow through signup, Playground, approvals and audit verification.
+
+Set `AUCTORA_E2E_PORT` (or `make E2E_PORT=... test-e2e`) to change the port, or `AUCTORA_E2E_EXTERNAL_URL`
+to run the same suite against an already-running server without touching Docker.
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build, a
+Docker image build, and the Playwright E2E job on every push and pull request.
 
 ---
 
@@ -439,12 +447,16 @@ auctora/
 │   └── src/main/resources/   application*.yml, Flyway migrations (common + postgresql)
 ├── frontend/                 React 19 + TypeScript + Vite + Tailwind v4 dashboard
 │   └── src/pages/            Login, Overview, Playground, Approvals, Agents, Tools, Credentials, Policy, Audit, Settings
-├── scripts/smoke.ps1         PowerShell 7 end-to-end smoke test
+e2e/                      Playwright + Docker Compose full-stack suite
+  tests/                  deployment, API and browser specs
+  support/                global setup/teardown, API client, fixtures
+  scripts/stack.mjs       isolated Compose stack lifecycle
+Makefile                  project-level task runner
 ├── docs/                     architecture, threat model, policy language, ADRs, screenshots
 ├── Dockerfile                multi-stage build (frontend → backend → JRE runtime)
 ├── docker-compose.yml        single app image + PostgreSQL 16 (`prod` profile)
   docker-compose.dev.yml    local PostgreSQL 16 for the `dev` profile
-└── .github/workflows/ci.yml  backend tests, frontend build, Docker build
+└── .github/workflows/ci.yml  backend tests, frontend build, Docker build, Playwright E2E
 ```
 
 ---

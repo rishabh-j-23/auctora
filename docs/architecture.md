@@ -43,7 +43,7 @@ auctora/
 │       ├── EventBus               in-memory SSE fan-out (publish after commit)
 │       └── SeedService            workspace seeding on signup
 ├── frontend/src/     React 19 + TypeScript + Vite + Tailwind v4 + TanStack Query SPA
-└── scripts/smoke.ps1 end-to-end PowerShell smoke test
+e2e/                      Playwright + Docker Compose full-stack suite
 ```
 
 ---
@@ -273,8 +273,8 @@ Audit event types emitted today: `action.requested`, `policy.decided`, `intent.e
 Security properties: the chain makes silent modification or mid-history deletion evident **if the head hash is
 known to the verifier**. It is tamper-evident, not tamper-proof: a database administrator could recompute the
 whole chain or truncate its tail, so production deployments should periodically export or anchor `headHash`
-externally. Payloads are designed to contain metadata only; tests and the smoke script assert that raw
-credentials, agent secrets and agent tokens never appear.
+externally. Payloads are designed to contain metadata only; the JUnit tests and the Playwright E2E
+suite assert that raw credentials, agent secrets and agent tokens never appear.
 
 ---
 
