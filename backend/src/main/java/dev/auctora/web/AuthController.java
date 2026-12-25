@@ -1,7 +1,9 @@
 package dev.auctora.web;
 
 import dev.auctora.config.AuthUser;
+import dev.auctora.config.OidcProperties;
 import dev.auctora.service.AuthService;
+import dev.auctora.service.OidcLoginService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -19,9 +21,26 @@ import java.util.Map;
 @RequestMapping("/api")
 public class AuthController {
     private final AuthService authService;
+    private final OidcLoginService oidcLogin;
+    private final OidcProperties oidc;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, OidcLoginService oidcLogin, OidcProperties oidc) {
         this.authService = authService;
+        this.oidcLogin = oidcLogin;
+        this.oidc = oidc;
+    }
+
+    @GetMapping("/public/auth-options")
+    public Map<String, Object> authOptions() {
+        return Map.of(
+                "oidcEnabled", oidc.isEnabled(),
+                "oidcLabel", oidc.getLoginLabel(),
+                "oidcStartUrl", "/oauth2/authorization/oidc");
+    }
+
+    @PostMapping("/auth/oidc/exchange")
+    public AuthService.AuthResult oidcExchange(@RequestBody OidcExchangeRequest request) {
+        return oidcLogin.exchange(request == null ? null : request.code());
     }
 
     @PostMapping("/auth/signup")
@@ -48,6 +67,9 @@ public class AuthController {
     public record SignupRequest(@NotBlank(message = "is required") @Size(max = 120) String name,
                                 @NotBlank(message = "is required") @Email(message = "must be a valid email") String email,
                                 @NotBlank(message = "is required") @Size(min = 8, max = 200, message = "must be at least 8 characters") String password) {
+    }
+
+    public record OidcExchangeRequest(String code) {
     }
 
     public record LoginRequest(@NotBlank(message = "is required") String email,

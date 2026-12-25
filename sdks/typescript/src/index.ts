@@ -45,6 +45,12 @@ export interface OAuthConnection {
   createdAt: string
 }
 
+export interface AuthOptions {
+  oidcEnabled: boolean
+  oidcLabel: string
+  oidcStartUrl: string
+}
+
 export interface OAuthStart {
   provider: string
   state: string
@@ -306,6 +312,14 @@ export class AuctoraClient {
 
   login(input: { email: string; password: string }): Promise<AuthResult> {
     return this.request('POST', '/api/auth/login', { body: input, auth: 'none' })
+  }
+
+  authOptions(): Promise<AuthOptions> {
+    return this.request('GET', '/api/public/auth-options', { auth: 'none' })
+  }
+
+  exchangeOidcCode(code: string): Promise<AuthResult> {
+    return this.request('POST', '/api/auth/oidc/exchange', { body: { code }, auth: 'none' })
   }
 
   me(): Promise<{ user: AuthResult['user']; workspaces: WorkspaceView[] }> {

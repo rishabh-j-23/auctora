@@ -46,6 +46,17 @@ auctora:
     token-exchange-per-minute: ${AUCTORA_RATE_LIMIT_TOKEN_EXCHANGE:60}
     gateway-per-minute: ${AUCTORA_RATE_LIMIT_GATEWAY:300}
     api-per-minute: ${AUCTORA_RATE_LIMIT_API:600}
+  oidc:
+    enabled: ${AUCTORA_OIDC_ENABLED:false}
+    issuer-uri: ${AUCTORA_OIDC_ISSUER_URI:}
+    client-id: ${AUCTORA_OIDC_CLIENT_ID:}
+    client-secret: ${AUCTORA_OIDC_CLIENT_SECRET:}
+    redirect-uri: ${AUCTORA_OIDC_REDIRECT_URI:}
+    scopes: ${AUCTORA_OIDC_SCOPES:openid profile email}
+    email-claim: ${AUCTORA_OIDC_EMAIL_CLAIM:email}
+    name-claim: ${AUCTORA_OIDC_NAME_CLAIM:name}
+    auto-provision: ${AUCTORA_OIDC_AUTO_PROVISION:true}
+    login-label: ${AUCTORA_OIDC_LOGIN_LABEL:Sign in with SSO}
   oauth:
     redirect-uri: ${AUCTORA_OAUTH_REDIRECT_URI:}
     state-ttl-seconds: ${AUCTORA_OAUTH_STATE_TTL_SECONDS:600}

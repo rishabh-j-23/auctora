@@ -110,7 +110,15 @@ and documentation updates.
 - Settings page also manages OAuth connectors (`/api/oauth/providers`, connect/disconnect); Policy page
   exposes Policy Copilot and shadow mode; typed methods added to `@auctora/sdk` (dogfooded by the UI).
 
+### M3.7 — OIDC/SSO for human login ✅ done
+- Opt-in BYO OIDC provider via issuer discovery (`AUCTORA_OIDC_ENABLED`, `AUCTORA_OIDC_ISSUER_URI`,
+  `AUCTORA_OIDC_CLIENT_ID` / `_CLIENT_SECRET`, optional claim mapping and auto-provisioning).
+- Spring Security OAuth2 Client authorization-code flow redirects back with a one-time, SHA-256-hashed,
+  60-second code (`V9__oidc_login_codes.sql` + `V10__oidc_no_rls.sql`); the SPA exchanges it via
+  `POST /api/auth/oidc/exchange` for Auctora's stateless human JWT. First-time SSO users get a seeded
+  workspace and an unusable local password.
+- `/api/public/auth-options` lets the Login page render the SSO button only when configured.
+
 ### Remaining M3 work
-OIDC/SSO for human login,
 horizontal scaling with a shared EventBus and external tool state, Python SDK and CLI,
 multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

@@ -115,6 +115,43 @@ public class AuthService {
         return new AuthResult(token, user, workspaces, active);
     }
 
+    /** Issues an Auctora human JWT for an already-authenticated user (used by OIDC/SSO). */
+    public AuthResult authResultForUser(String userId) {
+        MeView me = me(userId);
+        String token = jwtService.issueHumanToken(me.user().id(), me.user().email(), me.user().name());
+        String active = me.workspaces().isEmpty() ? null : me.workspaces().get(0).id();
+        return new AuthResult(token, me.user(), me.workspaces(), active);
+    }
+
+    /** Provisions a user + seeded workspace for a first-time OIDC/SSO login (unusable local password). */
+    public String provisionSsoUser(String name, String email) {
+        String normalizedEmail = normalizeEmail(email);
+        String rawDisplayName = (name == null || name.isBlank()) ? normalizedEmail.split("@")[0] : name.trim();
+        final String displayName = rawDisplayName.length() > 120 ? rawDisplayName.substring(0, 120) : rawDisplayName;
+        String userId = Ids.uuid();
+        String workspaceId = Ids.uuid();
+        OffsetDateTime now = Ids.now();
+        String hash = passwordEncoder.encode(CryptoService.randomSecret("oidc-no-password-", 32));
+        bootstrapTransactions.executeWithoutResult(status -> {
+            jdbc.sql("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (:id, :email, :name, :hash, :at)")
+                    .param("id", userId).param("email", normalizedEmail).param("name", displayName)
+                    .param("hash", hash).param("at", now).update();
+            jdbc.sql("INSERT INTO workspaces (id, name, slug, owner_user_id, created_at) VALUES (:id, :name, :slug, :owner, :at)")
+                    .param("id", workspaceId).param("name", "Acme Support")
+                    .param("slug", "acme-support-" + workspaceId.substring(0, 6))
+                    .param("owner", userId).param("at", now).update();
+            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
+                    .param("ws", workspaceId).param("user", userId).param("at", now).update();
+        });
+        try {
+            TenantContext.runWith(workspaceId, () -> seedService.seedWorkspace(workspaceId, userId));
+        } catch (RuntimeException ex) {
+            rollbackBootstrapSignup(userId, workspaceId);
+            throw ex;
+        }
+        return userId;
+    }
+
     public MeView me(String userId) {
         UserRow user = jdbc.sql("SELECT id, email, name, password_hash FROM users WHERE id = :id")
                 .param("id", userId)

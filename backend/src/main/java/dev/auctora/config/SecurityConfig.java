@@ -30,6 +30,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
@@ -133,7 +135,10 @@ public class SecurityConfig {
 
     @Bean
     @Order(3)
-    public SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain webSecurityFilterChain(HttpSecurity http, OidcProperties oidc,
+                                                       org.springframework.beans.factory.ObjectProvider<ClientRegistrationRepository> registrationsProvider,
+                                                       dev.auctora.service.OidcLoginService oidcLogin) throws Exception {
+        ClientRegistrationRepository registrations = registrationsProvider.getIfAvailable();
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -142,6 +147,19 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        if (oidc.isEnabled() && registrations != null && registrations.findByRegistrationId("oidc") != null) {
+            // OIDC authorization-code redirects require a short-lived HTTP session for state/nonce.
+            http.sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                    .oauth2Login(oauth2 -> oauth2
+                            .clientRegistrationRepository(registrations)
+                            .authorizationEndpoint(a -> a.baseUri("/oauth2/authorization"))
+                            .redirectionEndpoint(r -> r.baseUri("/login/oauth2/code/*"))
+                            .successHandler((request, response, authentication) -> {
+                                String code = oidcLogin.complete((OidcUser) authentication.getPrincipal());
+                                response.sendRedirect("/login?oidc="
+                                        + java.net.URLEncoder.encode(code, StandardCharsets.UTF_8));
+                            }));
+        }
         return http.build();
     }
 

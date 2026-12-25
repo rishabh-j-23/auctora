@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, EyeOff, KeyRound, Layers, ShieldCheck, Sparkles } from 'lucide-react'
 import { api, errorMessage } from '../lib/api'
@@ -35,6 +35,27 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [sso, setSso] = useState<{ oidcEnabled: boolean; oidcLabel: string; oidcStartUrl: string } | null>(null)
+
+  useEffect(() => {
+    void api<{ oidcEnabled: boolean; oidcLabel: string; oidcStartUrl: string }>('/api/public/auth-options')
+      .then(setSso)
+      .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('oidc')
+    if (!code) return
+    setBusy(true)
+    void api<AuthResult>('/api/auth/oidc/exchange', { method: 'POST', body: { code } })
+      .then((result) => {
+        window.history.replaceState({}, '', '/login')
+        authenticate(result)
+        navigate('/', { replace: true })
+      })
+      .catch((err) => setError(errorMessage(err)))
+      .finally(() => setBusy(false))
+  }, [authenticate, navigate])
 
   if (token) return <Navigate to="/" replace />
 
@@ -219,6 +240,20 @@ export default function Login() {
               {!busy && <ArrowRight className="h-4 w-4" />}
             </Button>
           </form>
+
+          {sso?.oidcEnabled && (
+            <div className="mt-4">
+              <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-slate-600">
+                <span className="h-px flex-1 bg-white/[0.07]" /> or <span className="h-px flex-1 bg-white/[0.07]" />
+              </div>
+              <a
+                href={sso.oidcStartUrl}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-5 text-sm font-medium text-slate-100 transition-colors hover:bg-white/[0.1]"
+              >
+                <ShieldCheck className="h-4 w-4 text-emerald-300" /> {sso.oidcLabel}
+              </a>
+            </div>
+          )}
 
           <div className="mt-6 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-3 text-[12px] leading-relaxed text-slate-400">
             <span className="font-medium text-slate-300">No LLM key? No problem.</span> The Playground ships with

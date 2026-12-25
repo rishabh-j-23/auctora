@@ -106,6 +106,16 @@ other kind of token: an agent JWT cannot call `/api/**` and a human JWT cannot c
 converter yields a `JwtAuthenticationToken` with `ROLE_AGENT`; the human converter yields an authentication
 whose principal is `AuthUser(id, email, name)`, so controllers keep using `@AuthenticationPrincipal AuthUser`.
 
+### OIDC/SSO for human login (M3.7)
+
+When `AUCTORA_OIDC_ENABLED=true`, `OidcConfig` discovers the BYO provider via
+`ClientRegistrations.fromIssuerLocation` and Spring Security's OAuth2 Client handles
+`/oauth2/authorization/oidc` → `/login/oauth2/code/oidc` (short HTTP session for state/nonce only).
+`OidcLoginService.complete` maps email/name claims, auto-provisions a seeded workspace on first login
+(optional), stores a SHA-256-hashed single-use 60-second code in `oidc_login_codes` (`V9`/`V10`), and
+redirects to `/login?oidc=<code>`. The SPA calls `POST /api/auth/oidc/exchange` to obtain the same
+stateless human JWT used by local login; `/api/public/auth-options` gates the SSO button.
+
 ### OAuth connectors and refresh-token broker (M3.5)
 
 `dev.auctora.oauth` implements pluggable OAuth 2.0 authorization-code + PKCE (S256) connectors driven by
