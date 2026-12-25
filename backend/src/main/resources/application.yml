@@ -32,6 +32,8 @@ auctora:
   approval-ttl-seconds: ${AUCTORA_APPROVAL_TTL:300}
   # Only enable when running behind a trusted reverse proxy that sets X-Forwarded-For.
   trust-proxy-headers: ${AUCTORA_TRUST_PROXY_HEADERS:false}
+  # PostgreSQL RLS enforcement (runtime queries drop to the auctora_app role).
+  rls-enabled: ${AUCTORA_RLS_ENABLED:true}
   request:
     max-body-bytes: ${AUCTORA_MAX_BODY_BYTES:262144}
   rate-limit:

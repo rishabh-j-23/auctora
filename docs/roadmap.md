@@ -19,12 +19,18 @@ and documentation updates.
   `Content-Security-Policy`, `Permissions-Policy`) for the bundled SPA and API.
 - Document reverse-proxy expectations (TLS, trusted proxy headers, body-size and rate limits).
 
-### M2.2 — Database-level tenant isolation (PostgreSQL RLS)
+### M2.2 — Database-level tenant isolation (PostgreSQL RLS) ✅ done
 - `FORCE ROW LEVEL SECURITY` and tenant policies on every workspace-scoped table.
 - `app.tenant_id` set per transaction from the authenticated context, with an explicit narrow
   bootstrap path for signup/login; no application query can read another workspace even with a bug.
-- Migration V3 for PostgreSQL; H2 test profile keeps application-level isolation checks.
-- Tests that query PostgreSQL directly as the application role and prove cross-tenant reads fail.
+- Migration V3 for PostgreSQL (creates the NOLOGIN `auctora_app` role and FORCE-protects every
+  workspace-scoped table plus membership-gated `users`); H2 test profile keeps application-level
+  isolation checks.
+- Runtime connections drop to `auctora_app` and set `app.tenant_id` per borrowed connection; Flyway
+  and three narrow bootstrap flows (signup, login, unscoped agent client lookup) use the superuser
+  datasource explicitly.
+- `e2e/tests/rls.spec.ts` queries PostgreSQL directly as `auctora_app` and proves cross-tenant reads,
+  updates and inserts fail.
 
 ### M2.3 — External audit anchoring and SIEM export
 - Signed head-hash anchor (`headHash`, sequence, timestamp, workspace, signature) that lets a verifier

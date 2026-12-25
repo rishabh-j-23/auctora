@@ -114,9 +114,16 @@ responsibility. No DPoP / sender-constrained tokens in M1.
   from an authorised membership check (human) or token claims (agent). Unknown or foreign IDs produce `404`,
   uniformly, including approvals, audit events, credentials, tools, agents, policies, and Playground sessions.
 - Integration tests and `e2e/tests/` exercise cross-tenant reads, approvals, and stale tokens.
+- **M2.2:** PostgreSQL `FORCE ROW LEVEL SECURITY` on every workspace-scoped table (and membership-gated
+  `users`) with `app.tenant_id` set per runtime connection after dropping to the NOLOGIN, NOBYPASSRLS
+  `auctora_app` role (`V3__tenant_rls.sql`, `TenantAwareDataSource`). `e2e/tests/rls.spec.ts` verifies
+  directly in SQL that `auctora_app` cannot read, update or insert across tenants.
 
-**Residual risk:** PostgreSQL row-level security is **not** enabled in M1; isolation relies on application
-query discipline and code review. The `postgresql` Flyway location is a placeholder for future RLS/hardening.
+**Residual risk:** Flyway and three bootstrap flows (signup, login, unscoped agent client lookup) use the
+configured superuser datasource with RLS bypassed. Runtime connections start as that superuser and call
+`SET ROLE auctora_app` per connection, so a future SQL injection capable of executing `RESET ROLE`
+would regain superuser privileges; all queries are parameterized via `JdbcClient`, and a dedicated
+least-privilege login role for the runtime datasource is a possible M2 hardening follow-up.
 
 ### T5. Prompt injection against Auctora's own LLM use
 
@@ -267,7 +274,7 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.
-- `e2e/` is a Playwright + Docker Compose full-stack suite (20 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
+- `e2e/` is a Playwright + Docker Compose full-stack suite (21 tests against the prod image, PostgreSQL 16 and Chromium; fresh signup per test), including
   auditor checks for secret leakage and cross-tenant probes.
 - Both suites assert that raw credentials, agent secrets, and agent tokens never appear in audit or
   Playground output.

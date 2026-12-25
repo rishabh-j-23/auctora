@@ -3,7 +3,11 @@ package dev.auctora.service;
 import dev.auctora.common.ApiException;
 import dev.auctora.common.Ids;
 import dev.auctora.config.AppProperties;
+import dev.auctora.config.TenantContext;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,16 +18,21 @@ import java.util.Map;
 @Service
 public class TokenService {
     private final JdbcClient jdbc;
+    private final JdbcClient bootstrap;
     private final JwtService jwtService;
     private final AuditService auditService;
     private final AppProperties properties;
+    private final TransactionTemplate transactions;
 
-    public TokenService(JdbcClient jdbc, JwtService jwtService, AuditService auditService,
-                        AppProperties properties) {
+    public TokenService(JdbcClient jdbc, @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap,
+                        JwtService jwtService, AuditService auditService, AppProperties properties,
+                        PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
+        this.bootstrap = bootstrap;
         this.jwtService = jwtService;
         this.auditService = auditService;
         this.properties = properties;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     @Transactional
@@ -114,12 +123,12 @@ public class TokenService {
     /**
      * External token exchange: client credentials + optional stated intent.
      */
-    @Transactional
     public TokenResponse exchange(String clientId, String clientSecret, String intentText) {
         if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {
             throw ApiException.badRequest("invalid_request", "clientId and clientSecret are required.");
         }
-        AgentClientRow agent = jdbc.sql("""
+        // Client credentials are not workspace-scoped, so the initial lookup needs the bootstrap client.
+        AgentClientRow agent = bootstrap.sql("""
                         SELECT id, workspace_id, name, owner_user_id, status, secret_hash
                         FROM agents WHERE client_id = :cid
                         """)
@@ -142,29 +151,33 @@ public class TokenService {
         if (text.length() > 4000) {
             text = text.substring(0, 4000);
         }
-        jdbc.sql("INSERT INTO intents (id, workspace_id, user_id, agent_id, text, created_at) VALUES (:id, :ws, :user, :agent, :text, :at)")
-                .param("id", intentId)
-                .param("ws", agent.workspaceId())
-                .param("user", agent.ownerUserId())
-                .param("agent", agent.id())
-                .param("text", text)
-                .param("at", Ids.now())
-                .update();
+        final String finalText = text;
+        return TenantContext.runWith(agent.workspaceId(), () -> transactions.execute(status -> {
+            jdbc.sql("INSERT INTO intents (id, workspace_id, user_id, agent_id, text, created_at) VALUES (:id, :ws, :user, :agent, :text, :at)")
+                    .param("id", intentId)
+                    .param("ws", agent.workspaceId())
+                    .param("user", agent.ownerUserId())
+                    .param("agent", agent.id())
+                    .param("text", finalText)
+                    .param("at", Ids.now())
+                    .update();
 
-        MintedToken minted = mintForAgent(agent.workspaceId(), agent.id(), agent.ownerUserId(), intentId);
+            MintedToken minted = mintForAgent(agent.workspaceId(), agent.id(), agent.ownerUserId(), intentId);
 
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("agentId", agent.id());
-        payload.put("agentName", agent.name());
-        payload.put("subjectUserId", agent.ownerUserId());
-        payload.put("jti", minted.jti());
-        payload.put("familyId", minted.familyId());
-        payload.put("intentId", intentId);
-        payload.put("intent", text.length() > 240 ? text.substring(0, 240) + "…" : text);
-        payload.put("expiresAt", minted.expiresAt().toString());
-        auditService.log(agent.workspaceId(), "token.issued", payload);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("agentId", agent.id());
+            payload.put("agentName", agent.name());
+            payload.put("subjectUserId", agent.ownerUserId());
+            payload.put("jti", minted.jti());
+            payload.put("familyId", minted.familyId());
+            payload.put("intentId", intentId);
+            payload.put("intent", finalText.length() > 240 ? finalText.substring(0, 240) + "…" : finalText);
+            payload.put("expiresAt", minted.expiresAt().toString());
+            auditService.log(agent.workspaceId(), "token.issued", payload);
 
-        return new TokenResponse(minted.accessToken(), "Bearer", minted.expiresIn(), agent.id(), agent.workspaceId(), intentId);
+            return new TokenResponse(minted.accessToken(), "Bearer", minted.expiresIn(),
+                    agent.id(), agent.workspaceId(), intentId);
+        }));
     }
 
     @Transactional

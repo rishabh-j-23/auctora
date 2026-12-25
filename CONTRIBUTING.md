@@ -74,6 +74,9 @@ docker build -t auctora:dev .
   escalate only (see [ADR-0003](docs/adr/0003-intent-guard-escalation-only.md)).
 - New policies or schema changes go through a new Flyway migration; do not edit released migrations. Keep SQL
   compatible with both PostgreSQL 16 and the test suite's H2 `MODE=PostgreSQL` (H2 is test-scoped only).
+  PostgreSQL-only files go under `db/migration/postgresql/`. When adding a table with `workspace_id`,
+  enable `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy in the same migration (see
+  `V3__tenant_rls.sql`); runtime queries run as `auctora_app` with `app.tenant_id` set.
 - Add or update integration tests under `backend/src/test/java/dev/auctora/` using `ApiTestSupport`. Each test
   should sign up its own tenant so tests stay order-independent. Assert both the success path and at least one
   denial/validation path for new endpoints.

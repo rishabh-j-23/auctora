@@ -33,6 +33,10 @@ public class SeedService {
         this.mapper = mapper;
     }
 
+    /**
+     * Callers must establish {@link dev.auctora.config.TenantContext} before invoking this method,
+     * because its {@code @Transactional} proxy borrows the RLS connection on entry.
+     */
     @Transactional
     public SeededWorkspace seedWorkspace(String workspaceId, String ownerUserId) {
         String credentialId = credentialService.createSeedCredential(

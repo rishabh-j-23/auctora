@@ -359,7 +359,10 @@ not match. Full syntax, precedence and the daily `maxActionsPerDay` / `maxDailyA
 
 ## Security highlights
 
-- Multi-tenant isolation on every query; cross-workspace resource access returns `404` (no existence leak).
+- Multi-tenant isolation on every query plus **PostgreSQL row-level security** (`V3__tenant_rls.sql`):
+  runtime connections drop to the non-privileged `auctora_app` role and set `app.tenant_id` per
+  connection, so cross-workspace reads/writes fail even at the SQL layer. Cross-workspace resource
+  access returns `404` (no existence leak).
 - JWT authentication runs on **Spring Security's OAuth2 Resource Server** (`oauth2ResourceServer().jwt()` with
   `NimbusJwtDecoder` over HS256): separate ordered filter chains validate human session tokens (`typ=human`)
   on `/api/**` and agent tokens (`typ=agent`) on `/gateway/**`, enforcing signature, issuer, expiry, token type
@@ -403,6 +406,7 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 | `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `60` / `60` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
 | `AUCTORA_MAX_BODY_BYTES` | `262144` | Maximum JSON/form request body size (bytes); larger requests get `413 payload_too_large` |
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
+| `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
 
 Rotating `AUCTORA_MASTER_KEY` invalidates existing stored ciphertexts (credentials and LLM keys must be
 re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.

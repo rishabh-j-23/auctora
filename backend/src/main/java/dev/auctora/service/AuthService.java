@@ -2,10 +2,13 @@ package dev.auctora.service;
 
 import dev.auctora.common.ApiException;
 import dev.auctora.common.Ids;
+import dev.auctora.config.TenantContext;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -17,17 +20,19 @@ public class AuthService {
     private final JwtService jwtService;
     private final SeedService seedService;
     private final AuditService audit;
+    private final TransactionTemplate bootstrapTransactions;
 
-    public AuthService(JdbcClient jdbc, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       SeedService seedService, AuditService audit) {
+    public AuthService(@Qualifier("bootstrapJdbcClient") JdbcClient jdbc, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, SeedService seedService, AuditService audit,
+                       @Qualifier("bootstrapTransactionManager") PlatformTransactionManager bootstrapManager) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.seedService = seedService;
         this.audit = audit;
+        this.bootstrapTransactions = new TransactionTemplate(bootstrapManager);
     }
 
-    @Transactional
     public AuthResult signup(String name, String email, String password) {
         String normalizedEmail = normalizeEmail(email);
         if (name == null || name.isBlank()) {
@@ -39,40 +44,50 @@ public class AuthService {
         if (password.length() > 200) {
             throw ApiException.badRequest("invalid_password", "Password is too long.");
         }
-        Integer existing = jdbc.sql("SELECT COUNT(*) FROM users WHERE email = :email")
-                .param("email", normalizedEmail)
-                .query(Integer.class)
-                .single();
-        if (existing != null && existing > 0) {
-            throw ApiException.conflict("email_taken", "An account with that email already exists.");
-        }
         String userId = Ids.uuid();
-        OffsetDateTime now = Ids.now();
-        jdbc.sql("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (:id, :email, :name, :hash, :at)")
-                .param("id", userId)
-                .param("email", normalizedEmail)
-                .param("name", name.trim())
-                .param("hash", passwordEncoder.encode(password))
-                .param("at", now)
-                .update();
-
         String workspaceId = Ids.uuid();
+        OffsetDateTime now = Ids.now();
         String workspaceName = "Acme Support";
         String slug = "acme-support-" + workspaceId.substring(0, 6);
-        jdbc.sql("INSERT INTO workspaces (id, name, slug, owner_user_id, created_at) VALUES (:id, :name, :slug, :owner, :at)")
-                .param("id", workspaceId)
-                .param("name", workspaceName)
-                .param("slug", slug)
-                .param("owner", userId)
-                .param("at", now)
-                .update();
-        jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
-                .param("ws", workspaceId)
-                .param("user", userId)
-                .param("at", now)
-                .update();
+        String hash = passwordEncoder.encode(password);
 
-        seedService.seedWorkspace(workspaceId, userId);
+        // Bootstrap writes commit before seeding so the RLS-enforced seed transaction can see
+        // the new membership row through a separate pooled connection.
+        bootstrapTransactions.executeWithoutResult(status -> {
+            Integer existing = jdbc.sql("SELECT COUNT(*) FROM users WHERE email = :email")
+                    .param("email", normalizedEmail)
+                    .query(Integer.class)
+                    .single();
+            if (existing != null && existing > 0) {
+                throw ApiException.conflict("email_taken", "An account with that email already exists.");
+            }
+            jdbc.sql("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (:id, :email, :name, :hash, :at)")
+                    .param("id", userId)
+                    .param("email", normalizedEmail)
+                    .param("name", name.trim())
+                    .param("hash", hash)
+                    .param("at", now)
+                    .update();
+            jdbc.sql("INSERT INTO workspaces (id, name, slug, owner_user_id, created_at) VALUES (:id, :name, :slug, :owner, :at)")
+                    .param("id", workspaceId)
+                    .param("name", workspaceName)
+                    .param("slug", slug)
+                    .param("owner", userId)
+                    .param("at", now)
+                    .update();
+            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
+                    .param("ws", workspaceId)
+                    .param("user", userId)
+                    .param("at", now)
+                    .update();
+        });
+
+        try {
+            TenantContext.runWith(workspaceId, () -> seedService.seedWorkspace(workspaceId, userId));
+        } catch (RuntimeException ex) {
+            rollbackBootstrapSignup(userId, workspaceId);
+            throw ex;
+        }
 
         UserView user = new UserView(userId, normalizedEmail, name.trim());
         String token = jwtService.issueHumanToken(userId, normalizedEmail, user.name());
@@ -110,7 +125,6 @@ public class AuthService {
         return new MeView(new UserView(user.id(), user.email(), user.name()), listWorkspaces(userId));
     }
 
-    @Transactional
     public WorkspaceView createWorkspace(String userId, String name) {
         if (name == null || name.isBlank() || name.length() > 100) {
             throw ApiException.badRequest("invalid_workspace", "Workspace name must be 1–100 characters.");
@@ -121,21 +135,41 @@ public class AuthService {
             slug = "workspace";
         }
         slug = slug + "-" + workspaceId.substring(0, 6);
+        final String finalSlug = slug;
         OffsetDateTime now = Ids.now();
-        jdbc.sql("INSERT INTO workspaces (id, name, slug, owner_user_id, created_at) VALUES (:id, :name, :slug, :owner, :at)")
-                .param("id", workspaceId)
-                .param("name", name.trim())
-                .param("slug", slug)
-                .param("owner", userId)
-                .param("at", now)
-                .update();
-        jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
-                .param("ws", workspaceId)
-                .param("user", userId)
-                .param("at", now)
-                .update();
-        seedService.seedWorkspace(workspaceId, userId);
+        bootstrapTransactions.executeWithoutResult(status -> {
+            jdbc.sql("INSERT INTO workspaces (id, name, slug, owner_user_id, created_at) VALUES (:id, :name, :slug, :owner, :at)")
+                    .param("id", workspaceId)
+                    .param("name", name.trim())
+                    .param("slug", finalSlug)
+                    .param("owner", userId)
+                    .param("at", now)
+                    .update();
+            jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'OWNER', :at)")
+                    .param("ws", workspaceId)
+                    .param("user", userId)
+                    .param("at", now)
+                    .update();
+        });
+        try {
+            TenantContext.runWith(workspaceId, () -> seedService.seedWorkspace(workspaceId, userId));
+        } catch (RuntimeException ex) {
+            bootstrapTransactions.executeWithoutResult(status -> {
+                jdbc.sql("DELETE FROM memberships WHERE workspace_id = :ws").param("ws", workspaceId).update();
+                jdbc.sql("DELETE FROM workspaces WHERE id = :ws").param("ws", workspaceId).update();
+            });
+            throw ex;
+        }
         return new WorkspaceView(workspaceId, name.trim(), slug, "OWNER", now);
+    }
+
+    /** Cleans up bootstrap rows if RLS-scoped seeding fails after they committed. */
+    private void rollbackBootstrapSignup(String userId, String workspaceId) {
+        bootstrapTransactions.executeWithoutResult(status -> {
+            jdbc.sql("DELETE FROM memberships WHERE workspace_id = :ws").param("ws", workspaceId).update();
+            jdbc.sql("DELETE FROM workspaces WHERE id = :ws").param("ws", workspaceId).update();
+            jdbc.sql("DELETE FROM users WHERE id = :user").param("user", userId).update();
+        });
     }
 
     public List<WorkspaceView> listWorkspaces(String userId) {

@@ -16,6 +16,7 @@ public class AppProperties {
     private String frontendOrigin = "";
     private boolean devCors = false;
     private boolean trustProxyHeaders = false;
+    private boolean rlsEnabled = true;
     private final RateLimit rateLimit = new RateLimit();
     private final Request request = new Request();
 
@@ -75,6 +76,15 @@ public class AppProperties {
 
     public void setTrustProxyHeaders(boolean trustProxyHeaders) {
         this.trustProxyHeaders = trustProxyHeaders;
+    }
+
+    /** When true (PostgreSQL dev/prod), runtime queries drop to the RLS-enforced auctora_app role. */
+    public boolean isRlsEnabled() {
+        return rlsEnabled;
+    }
+
+    public void setRlsEnabled(boolean rlsEnabled) {
+        this.rlsEnabled = rlsEnabled;
     }
 
     public RateLimit getRateLimit() {
