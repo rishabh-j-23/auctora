@@ -9,8 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "auctora")
 public class AppProperties {
-    private String jwtSecret = "auctora-dev-jwt-secret-change-me";
-    private String masterKey = "auctora-dev-master-key-change-me";
+    private String jwtSecret = "";
+    private String masterKey = "";
     private long tokenTtlSeconds = 900;
     private long approvalTtlSeconds = 300;
     private String frontendOrigin = "";

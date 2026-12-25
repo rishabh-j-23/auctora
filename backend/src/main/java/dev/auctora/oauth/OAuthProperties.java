@@ -36,7 +36,7 @@ public class OAuthProperties {
     public static class Provider {
         private String clientId = "";
         private String clientSecret = "";
-        private String scopes = "read:user";
+        private String scopes = "";
         private String authorizeUrl = "";
         private String tokenUrl = "";
         private String revokeUrl = "";

@@ -16,7 +16,13 @@ reports, docs fixes, integration tests, UI polish, and features from the roadmap
 **Prerequisites:** Java 21, Maven 3.9+, Node 22+ (npm), and Docker (or a local PostgreSQL 16 server).
 
 ```bash
-# Local database (PostgreSQL 16 on localhost:5432, auctora/auctora/auctora)
+# Provide your own secrets (no defaults are bundled in any profile)
+export AUCTORA_DEV_DB_PASSWORD="$(openssl rand -base64 24)"
+export AUCTORA_JWT_SECRET="$(openssl rand -base64 48)"
+export AUCTORA_MASTER_KEY="$(openssl rand -base64 48)"
+export SPRING_DATASOURCE_PASSWORD="$AUCTORA_DEV_DB_PASSWORD"
+
+# Local database (PostgreSQL 16 on localhost:5432, user auctora + your password)
 docker compose -f docker-compose.dev.yml up -d
 
 # Backend (`dev` profile, PostgreSQL on localhost:5432)

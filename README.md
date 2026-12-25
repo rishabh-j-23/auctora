@@ -95,7 +95,13 @@ More detail: [docs/architecture.md](docs/architecture.md).
 ### Option A - local development (`dev` profile + PostgreSQL)
 
 ```bash
-# 1. Start PostgreSQL 16 on localhost:5432 (database, user and password: auctora)
+# 0. Provide your own secrets and dev database password (nothing is bundled)
+export AUCTORA_DEV_DB_PASSWORD="$(openssl rand -base64 24)"
+export AUCTORA_JWT_SECRET="$(openssl rand -base64 48)"
+export AUCTORA_MASTER_KEY="$(openssl rand -base64 48)"
+export SPRING_DATASOURCE_PASSWORD="$AUCTORA_DEV_DB_PASSWORD"
+
+# 1. Start PostgreSQL 16 on localhost:5432 (db/user auctora, your password above)
 docker compose -f docker-compose.dev.yml up -d
 
 # 2. Build the dashboard once (automatically compiles the shared @auctora/sdk)
@@ -130,7 +136,7 @@ and runs both Flyway migration sets against PostgreSQL. Override with `SPRING_DA
 
 | Profile | Activated by | Database | Secrets | CORS | Use for |
 | --- | --- | --- | --- | --- | --- |
-| **`dev`** (default) | nothing, or `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL 16 on `localhost:5432` via `docker-compose.dev.yml` (db/user/password `auctora`); override with `SPRING_DATASOURCE_*` | dev defaults; weak-secret **warnings** (set `AUCTORA_REQUIRE_SECRETS=true` to enforce) | `AUCTORA_FRONTEND_ORIGIN` (default `http://localhost:5173`) + `http://localhost:5173` / `http://127.0.0.1:5173` | local development, demos |
+| **`dev`** (default) | nothing, or `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL 16 on `localhost:5432` via `docker-compose.dev.yml` (db/user `auctora`, password from `AUCTORA_DEV_DB_PASSWORD` / `SPRING_DATASOURCE_PASSWORD`) | `AUCTORA_JWT_SECRET` and `AUCTORA_MASTER_KEY` are **mandatory in every profile** | `AUCTORA_FRONTEND_ORIGIN` (default `http://localhost:5173`) + `http://localhost:5173` / `http://127.0.0.1:5173` | local development, demos |
 | **`prod`** | `SPRING_PROFILES_ACTIVE=prod` | PostgreSQL 16 from `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` (defaults to `jdbc:postgresql://localhost:5432/auctora`) | `AUCTORA_JWT_SECRET` (≥ 32 chars, no `change-me`) and `AUCTORA_MASTER_KEY` (≥ 24 chars, no `change-me`) are **mandatory** — missing or weak values abort startup | same-origin only unless `AUCTORA_FRONTEND_ORIGIN` names one allowed origin | single VM / container deployments |
 | **`test`** | `@ActiveProfiles("test")` in the test suite | in-memory H2 | fixed test secrets | — | integration tests |
 
@@ -395,8 +401,8 @@ not match. Full syntax, precedence and the daily `maxActionsPerDay` / `maxDailyA
   matching `htm`, `htu`, `ath` and key, so a stolen bearer token cannot be replayed from another host.
 - Audit events record metadata (credential id, tool, approval id), never secret values; the JUnit integration
   tests and the Playwright E2E suite assert raw credentials, agent secrets and agent tokens never appear.
-- Startup checks warn loudly on development secrets in `dev` and fail fast in `prod` (or with
-  `AUCTORA_REQUIRE_SECRETS=true`); `prod` also limits CORS to same-origin / one configured origin.
+- Startup checks fail fast on missing or weak `AUCTORA_JWT_SECRET` / `AUCTORA_MASTER_KEY` in **every** profile;
+  no default or development secrets are bundled. `prod` also limits CORS to same-origin / one configured origin.
 
 Full threat model and known alpha limitations: [docs/threat-model.md](docs/threat-model.md) and
 [SECURITY.md](SECURITY.md).
@@ -416,12 +422,11 @@ Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, 
 | `PORT` | `8080` | HTTP port |
 | `SPRING_PROFILES_ACTIVE` | `dev` | `dev` (PostgreSQL on localhost:5432, warnings) or `prod` (PostgreSQL, strict secrets, CORS locked down) |
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | dev: `jdbc:postgresql://localhost:5432/auctora` / `auctora` / `auctora`; prod: same URL and user, empty password | JDBC datasource |
-| `AUCTORA_JWT_SECRET` | dev placeholder; **required** in `prod` | HS256 signing key for human and agent JWTs — ≥ 32 random chars, no `change-me` |
-| `AUCTORA_MASTER_KEY` | dev placeholder; **required** in `prod` | Root for encryption of stored credentials and LLM keys — ≥ 24 random chars, no `change-me` |
+| `AUCTORA_JWT_SECRET` | **required in all profiles** | HS256 signing key for human and agent JWTs — ≥ 32 random chars, no default |
+| `AUCTORA_MASTER_KEY` | **required in all profiles** | Root for encryption of stored credentials and LLM keys — ≥ 24 random chars, no default |
 | `AUCTORA_TOKEN_TTL` | `900` | Agent access token lifetime (seconds) |
 | `AUCTORA_APPROVAL_TTL` | `300` | Pending approval lifetime (seconds) |
 | `AUCTORA_FRONTEND_ORIGIN` | dev: `http://localhost:5173`; prod: unset (same-origin) | CORS origin; in `prod` the only cross-origin origin allowed (`dev` additionally always allows the two Vite origins) |
-| `AUCTORA_REQUIRE_SECRETS` | `false` | `true` makes missing/weak secrets a startup failure in any profile (`prod` already enforces this) |
 | `AUCTORA_RATE_LIMIT_ENABLED` | `true` | Enable in-memory per-client rate limits (disabled in the `test` profile) |
 | `AUCTORA_RATE_LIMIT_WINDOW_SECONDS` | `60` | Fixed window for all rate-limit buckets |
 | `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `60` / `60` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
@@ -431,7 +436,7 @@ Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, 
 | `AUCTORA_DPOP_ENABLED` | `false` | Require ES256 DPoP proofs on agent token exchange and every `/gateway/**` call, binding tokens to `dpop_jkt` |
 | `AUCTORA_DELEGATION_MAX_DEPTH` | `3` | Maximum sub-agent delegation chain depth (root token = depth 1) |
 | `AUCTORA_OAUTH_REDIRECT_URI` / `_STATE_TTL_SECONDS` | derived / `600` | Public OAuth callback URL and pending-state TTL |
-| `AUCTORA_OAUTH_GITHUB_CLIENT_ID` / `_CLIENT_SECRET` / `_SCOPES` | unset | BYO GitHub OAuth app credentials that activate the GitHub connector (Google equivalent also supported) |
+| `AUCTORA_OAUTH_<NAME>_CLIENT_ID` / `_CLIENT_SECRET` / `_AUTHORIZE_URL` / `_TOKEN_URL` | unset | No bundled provider presets: register any OAuth provider with your own app credentials and endpoints |
 | `AUCTORA_OIDC_ENABLED` / `_ISSUER_URI` / `_CLIENT_ID` / `_CLIENT_SECRET` | `false` / unset | Opt-in OIDC/SSO for human login via issuer discovery; `_AUTO_PROVISION` (default `true`) seeds a workspace on first SSO login |
 | `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
 | `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |

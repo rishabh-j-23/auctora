@@ -60,24 +60,9 @@ auctora:
   oauth:
     redirect-uri: ${AUCTORA_OAUTH_REDIRECT_URI:}
     state-ttl-seconds: ${AUCTORA_OAUTH_STATE_TTL_SECONDS:600}
-    # Providers activate only when both client-id and client-secret are supplied (BYO OAuth app).
-    providers:
-      github:
-        client-id: ${AUCTORA_OAUTH_GITHUB_CLIENT_ID:}
-        client-secret: ${AUCTORA_OAUTH_GITHUB_CLIENT_SECRET:}
-        scopes: ${AUCTORA_OAUTH_GITHUB_SCOPES:read:user}
-        authorize-url: https://github.com/login/oauth/authorize
-        token-url: https://github.com/login/oauth/access_token
-        user-info-url: https://api.github.com/user
-        api-base-url: https://api.github.com
-      google:
-        client-id: ${AUCTORA_OAUTH_GOOGLE_CLIENT_ID:}
-        client-secret: ${AUCTORA_OAUTH_GOOGLE_CLIENT_SECRET:}
-        scopes: ${AUCTORA_OAUTH_GOOGLE_SCOPES:openid email profile}
-        authorize-url: https://accounts.google.com/o/oauth2/v2/auth
-        token-url: https://oauth2.googleapis.com/token
-        user-info-url: https://www.googleapis.com/oauth2/v3/userinfo
-        api-base-url: https://www.googleapis.com
+    # No bundled provider presets. Register any provider with AUCTORA_OAUTH_<NAME>_CLIENT_ID,
+    # _CLIENT_SECRET, _AUTHORIZE_URL, _TOKEN_URL (plus optional _SCOPES/_USER_INFO_URL/_REVOKE_URL).
+    providers: {}
   audit-export:
     url: ${AUCTORA_AUDIT_EXPORT_URL:}
     secret: ${AUCTORA_AUDIT_EXPORT_SECRET:}

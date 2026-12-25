@@ -15,7 +15,7 @@ services:
     environment:
       POSTGRES_DB: auctora
       POSTGRES_USER: auctora
-      POSTGRES_PASSWORD: auctora
+      POSTGRES_PASSWORD: ${AUCTORA_DEV_DB_PASSWORD:?Set AUCTORA_DEV_DB_PASSWORD}
     ports:
       - "${AUCTORA_DEV_DB_PORT:-5432}:5432"
     volumes:

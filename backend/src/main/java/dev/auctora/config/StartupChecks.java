@@ -31,7 +31,6 @@ public class StartupChecks implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         boolean prodProfile = Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(p -> p.equalsIgnoreCase("prod"));
-        boolean enforce = prodProfile || "true".equalsIgnoreCase(environment.getProperty("AUCTORA_REQUIRE_SECRETS", "false"));
 
         String jwt = properties.getJwtSecret() == null ? "" : properties.getJwtSecret();
         String master = properties.getMasterKey() == null ? "" : properties.getMasterKey();
@@ -39,17 +38,12 @@ public class StartupChecks implements ApplicationRunner {
         boolean weakMaster = master.contains("change-me") || master.length() < 24;
 
         if (weakJwt || weakMaster) {
-            String message = "Auctora is using " + (prodProfile ? "missing or weak production secrets" : "development secrets")
-                    + " for "
+            String message = "Auctora requires operator-supplied secrets for "
                     + (weakJwt ? "AUCTORA_JWT_SECRET " : "")
                     + (weakMaster ? "AUCTORA_MASTER_KEY " : "")
-                    + "— set strong random values (e.g. `openssl rand -base64 48`) before exposing this server.";
-            if (enforce) {
-                throw new IllegalStateException(message);
-            }
-            log.warn("********************************************************************************");
-            log.warn("{}", message);
-            log.warn("********************************************************************************");
+                    + "— set strong random values (e.g. `openssl rand -base64 48`). "
+                    + "No default or development secrets are bundled.";
+            throw new IllegalStateException(message);
         }
 
         String exportUrl = properties.getAuditExport().getUrl();
@@ -60,10 +54,7 @@ public class StartupChecks implements ApplicationRunner {
             if (!https && !loopback) {
                 String message = "AUCTORA_AUDIT_EXPORT_URL must use HTTPS (loopback HTTP allowed for local testing): "
                         + exportUrl;
-                if (enforce) {
-                    throw new IllegalStateException(message);
-                }
-                log.warn("{}", message);
+                throw new IllegalStateException(message);
             }
         }
 

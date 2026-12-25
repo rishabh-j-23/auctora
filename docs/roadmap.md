@@ -148,10 +148,18 @@ and documentation updates.
   subsequent signups are ADMIN of their own workspace.
 - Settings → Team & access UI, typed TS/Python SDK methods, JUnit + Playwright coverage.
 
-### M4.2 — Zero baked-in configuration (next)
-Remove all product-supplied defaults/seeds so every configuration is set up by users: no dev placeholder
-secrets, no hardcoded OAuth provider presets, no auto-seeded demo workspace/agent/tools/credentials/policy
-(signup creates an empty workspace). Requires migrating test fixtures to explicit setup.
+### M4.2a — Remove baked-in secrets and provider presets ✅ done
+- No default/development JWT or master secrets in any profile: `StartupChecks` fails fast in dev and prod.
+  `docker-compose.dev.yml` requires `AUCTORA_DEV_DB_PASSWORD`; `application-dev.yml` requires
+  `SPRING_DATASOURCE_PASSWORD`.
+- No bundled OAuth provider presets (GitHub/Google URLs/scopes removed): any provider is registered by
+  operators via `AUCTORA_OAUTH_<NAME>_*` variables.
+
+### M4.2b — Blank-slate workspaces and user-defined tools (next)
+Signup currently seeds a demo workspace (agent, 4 built-in tools, demo credential, default policy, sample
+SaaS data), and tool creation is not exposed as an API. Making every workspace configuration user-supplied
+requires a user-defined tool registry with an execution target (e.g. HTTP/webhook connector) plus migrating
+test fixtures to explicit setup.
 
 ### Deferred (not scheduled)
 Multi-region deployments and operational/compliance programs (SOC 2, ISO 27001) are intentionally
