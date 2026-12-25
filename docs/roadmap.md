@@ -119,6 +119,16 @@ and documentation updates.
   workspace and an unusable local password.
 - `/api/public/auth-options` lets the Login page render the SSO button only when configured.
 
+### M3.8 — Horizontal scaling foundations ✅ done
+- `EventBus` now persists events in `workspace_events` (`V11` + `V12` PostgreSQL RLS) and each instance
+  polls for its local SSE subscribers (default 500 ms, 1-hour retention), so browsers connected to any
+  replica receive the same events.
+- `MockSaasService` state moved from in-memory maps to `mock_saas_state` JSON rows locked with
+  `SELECT ... FOR UPDATE` inside a transaction, giving every replica the same customers/orders/tickets
+  and preventing concurrent refund overspend.
+- Remaining per-JVM state (rate-limit counters, DPoP proof replay guard, audit-export cursors) is
+  explicitly documented; proxy-level limits are required across replicas.
+
 ### Remaining M3 work
-horizontal scaling with a shared EventBus and external tool state, Python SDK and CLI,
+Python SDK and CLI,
 multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

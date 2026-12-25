@@ -285,7 +285,7 @@ verification/reset, multi-region or horizontal scaling, and compliance certifica
 
 ## 5. Security verification in this repository
 
-- `backend/src/test/java/dev/auctora/` contains 50 integration tests covering auth/tenant isolation/RBAC,
+- `backend/src/test/java/dev/auctora/` contains 51 integration tests covering auth/tenant isolation/RBAC,
   the gateway pipeline, approvals and conflicts, audit verification/export/secret hygiene, MCP protocol and
   errors, policy validation/dry-run/versioning/precedence/limits, Playground scenarios and live-mode errors,
   credential encryption/write-only behaviour, LLM key handling, and agent lifecycle/rotation.

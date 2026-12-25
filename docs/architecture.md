@@ -480,7 +480,10 @@ optional and used only with the `dev` profile.
 
 ## 14. Design trade-offs and known limits
 
-- Single-process EventBus and in-memory mock SaaS state (per workspace) are not shared across replicas.
+- Shared state (M3.8): `workspace_events` + polling EventBus (~500 ms SSE latency, 1-hour retention) and
+  `mock_saas_state` JSON rows locked via `SELECT ... FOR UPDATE` allow multiple replicas. Rate-limit counters,
+  DPoP proof replay guard, and audit-export cursors remain per-JVM; enforce rate limits at the reverse proxy
+  when scaling out.
 - PostgreSQL 16 is the only runtime database. Integration tests execute the same SQL against in-memory H2 in
   `MODE=PostgreSQL` (H2 is a test-scoped dependency and is not packaged in the runtime jar), so keep migrations
   compatible with both.
