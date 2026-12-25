@@ -7,6 +7,9 @@ e2e/playwright-report/
 e2e/test-results/
 sdks/typescript/node_modules/
 sdks/typescript/dist/
+__pycache__/
+*.pyc
+sdks/python/*.egg-info/
 *.class
 *.jar
 *.war

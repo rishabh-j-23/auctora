@@ -129,6 +129,13 @@ and documentation updates.
 - Remaining per-JVM state (rate-limit counters, DPoP proof replay guard, audit-export cursors) is
   explicitly documented; proxy-level limits are required across replicas.
 
+### M3.9 — Python SDK + CLI ✅ done
+- `sdks/python/` (`auctora-sdk`): stdlib-only typed Python client mirroring the TypeScript SDK
+  (auth/SSO options, agents, token exchange, gateway ALLOW/ASK/DENY, delegation, MCP, policy copilot/shadow,
+  audit verify/anchor/export, instance settings, OAuth connectors) plus `AuctoraError` and optional DPoP hook.
+- `auctora` CLI with JSON output for signup/login/me, settings, agents/secret rotation, token exchange,
+  gateway actions, delegation, MCP, copilot, audit verification and anchors.
+- `make test-python-sdk` and CI `python-sdk` job run 2 local HTTP tests (no external deps).
+
 ### Remaining M3 work
-Python SDK and CLI,
 multi-region deployments, and compliance certifications (SOC 2, ISO 27001).

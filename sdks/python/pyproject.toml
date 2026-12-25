@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auctora-sdk"
+version = "0.1.0"
+description = "Typed Python client and CLI for Auctora's human API and agent gateway (REST + MCP)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = []
+
+[project.scripts]
+auctora = "auctora_sdk.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["auctora_sdk*"]

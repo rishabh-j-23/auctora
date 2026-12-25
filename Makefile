@@ -29,7 +29,7 @@ endif
 .DEFAULT_GOAL := help
 
 .PHONY: help install dev dev-db-up dev-db-down dev-db-reset \
-        test test-backend test-frontend test-sdk test-e2e test-e2e-api test-e2e-ui \
+        test test-backend test-frontend test-sdk test-python-sdk test-e2e test-e2e-api test-e2e-ui \
         e2e-stack-up e2e-stack-down build docker-build prod-up prod-down clean ci
 
 help:
@@ -45,6 +45,7 @@ help:
 	@echo   test-backend    Backend integration tests (33 JUnit 5 + MockMvc tests)
 	@echo   test-frontend   Frontend lint, type-check and production build
 	@echo   test-sdk        TypeScript SDK build + local HTTP tests
+	@echo   test-python-sdk Python SDK + CLI unit tests
 	@echo   test-e2e        Full-stack Playwright + Docker Compose suite (prod, Postgres, browser)
 	@echo   test-e2e-api    E2E API/deployment specs only
 	@echo   test-e2e-ui     E2E browser UI spec only
@@ -76,7 +77,7 @@ dev-db-reset: ## Stop the local dev database and delete its data volume
 dev: dev-db-up ## Run the Spring Boot dev profile against local PostgreSQL (:8080)
 	cd backend && $(MVN) -q -B spring-boot:run
 
-test: test-backend test-sdk test-frontend ## Fast checks: JUnit ITs + SDK + frontend, no Docker
+test: test-backend test-sdk test-python-sdk test-frontend ## Fast checks: JUnit + SDKs + frontend, no Docker
 
 test-backend: ## Backend integration tests (H2 test-scoped)
 	cd backend && $(MVN) -B test
@@ -86,6 +87,9 @@ test-frontend: ## Frontend lint, type-check and production build
 
 test-sdk: ## TypeScript SDK build + local HTTP tests
 	cd sdks/typescript && $(NPM) ci --no-audit --no-fund && $(NPM) test
+
+test-python-sdk: ## Python SDK + CLI unit tests
+	cd sdks/python && python -m unittest discover -s tests
 
 test-e2e: ## Full-stack Playwright + Docker Compose suite
 	cd e2e && $(ENV_E2E) $(NPM) test

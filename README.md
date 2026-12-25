@@ -468,7 +468,8 @@ Set `AUCTORA_E2E_PORT` (or `make E2E_PORT=... test-e2e`) to change the port, or 
 to run the same suite against an already-running server without touching Docker.
 
 The TypeScript SDK ([sdks/typescript](sdks/typescript)) is dogfooded by the dashboard through
-`frontend/src/lib/api.ts` and can be verified with `make test-sdk`.
+`frontend/src/lib/api.ts` (`make test-sdk`); a stdlib-only Python SDK and `auctora` CLI live in
+[sdks/python](sdks/python) (`make test-python-sdk`).
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build,
 SDK build/tests, a Docker image build, the Playwright E2E job, CycloneDX SBOM generation and an
@@ -497,6 +498,7 @@ e2e/                      Playwright + Docker Compose full-stack suite
   support/                global setup/teardown, API client, fixtures
   scripts/stack.mjs       isolated Compose stack lifecycle
 sdks/typescript/          @auctora/sdk typed client (human API + REST/MCP gateway)
+sdks/python/              auctora-sdk typed Python client + `auctora` CLI
 Makefile                  project-level task runner
 ├── docs/                     architecture, threat model, policy language, ADRs, screenshots
 ├── Dockerfile                multi-stage build (frontend → backend → JRE runtime)
