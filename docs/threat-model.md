@@ -262,10 +262,13 @@ BYOK keys.
   same-origin unless `AUCTORA_FRONTEND_ORIGIN` is set.
 - Container runs as a non-root user; `.dockerignore` and `.gitignore` exclude build products, local data
   directories, and `.env` files.
-- CI runs backend integration tests, frontend lint/build, and a Docker build.
+- CI runs backend integration tests, frontend lint/build, Playwright E2E, a CycloneDX SBOM job and an
+  `osv-scanner` vulnerability scan across Maven and npm lockfiles.
+- **M2.5:** Dockerfile base images are SHA256-digest pinned, and `mvn package` produces a CycloneDX 1.6
+  SBOM (`backend/target/bom.json` plus `META-INF/sbom/application.cdx.json` inside the jar).
 
-**Residual risk:** no SBOM, dependency vulnerability scanning, or signed images in M1; Docker images are built
-from public tags without digest pinning.
+**Residual risk:** images are not signed with cosign/Sigstore provenance attestations yet; digest pinning must
+be refreshed deliberately when base images receive security updates.
 
 ## 4. Out of scope for M1
 

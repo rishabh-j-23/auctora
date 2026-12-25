@@ -51,6 +51,8 @@ browser flow or `make test-e2e-api` for just the API/deployment specs. To target
 set `AUCTORA_E2E_EXTERNAL_URL` (or `make E2E_PORT=... test-e2e` to pick another port).
 
 If you touched `Dockerfile`, `docker-compose.yml`, or dependencies that affect packaging:
+refresh digest pins deliberately (`docker buildx imagetools inspect <tag>`) and confirm `mvn -B package`
+regenerates `backend/target/bom.json` (CycloneDX SBOM):
 
 ```bash
 docker build -t auctora:dev .

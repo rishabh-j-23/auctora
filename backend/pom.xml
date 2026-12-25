@@ -88,6 +88,28 @@
               `mvn package` produces a self-contained app. Skipped automatically when the frontend
               has not been built yet (backend-only development).
             -->
+            <!-- CycloneDX SBOM generated on every package for supply-chain review. -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+                <version>2.9.1</version>
+                <executions>
+                    <execution>
+                        <id>generate-sbom</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>makeBom</goal>
+                        </goals>
+                        <configuration>
+                            <schemaVersion>1.6</schemaVersion>
+                            <outputFormat>JSON</outputFormat>
+                            <outputDirectory>${project.build.directory}</outputDirectory>
+                            <outputName>bom</outputName>
+                            <includeLicenseText>false</includeLicenseText>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>

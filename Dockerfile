@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ---- 1. Build the dashboard (React + Vite) ------------------------------------------
-FROM node:22-alpine AS frontend
+# Base images are digest-pinned; refresh digests deliberately via `docker buildx imagetools inspect <tag>`.
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS frontend
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -9,7 +10,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Build the API server and bundle the dashboard into the jar ------------------
-FROM maven:3.9-eclipse-temurin-21 AS backend
+FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS backend
 WORKDIR /build/backend
 COPY backend/pom.xml ./
 RUN mvn -B -q dependency:go-offline
@@ -20,7 +21,7 @@ COPY --from=frontend /build/frontend/dist ../frontend/dist
 RUN mvn -B -q -DskipTests package
 
 # ---- 3. Runtime image ---------------------------------------------------------------
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 RUN addgroup -S auctora \
     && adduser -S -G auctora -h /app auctora \
     && chown -R auctora:auctora /app

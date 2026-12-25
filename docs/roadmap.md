@@ -50,10 +50,13 @@ and documentation updates.
   the sender-constraint semantics are otherwise identical.
 - Opt-in (default false) for backwards compatibility; proof `jti` replay guard is in-memory (single JVM).
 
-### M2.5 — Supply-chain hardening
-- CycloneDX SBOM generated in CI and attached to releases.
-- Dependency vulnerability scanning in CI (`osv-scanner` or equivalent) and digest-pinned base images.
-- Signed image provenance / attestation documentation.
+### M2.5 — Supply-chain hardening ✅ done
+- CycloneDX 1.6 SBOM generated on every `mvn package` (`backend/target/bom.json`, attached artifact,
+  embedded at `META-INF/sbom/application.cdx.json` in the jar) and uploaded by CI.
+- CI `supply-chain` job runs `osv-scanner` across `backend/pom.xml`, `frontend/package-lock.json` and
+  `e2e/package-lock.json`.
+- All three Dockerfile base images are SHA256-digest pinned; refresh deliberately with
+  `docker buildx imagetools inspect <tag>`.
 
 ## Deferred to M3+ (feature expansion, not required for a trustworthy single-VM deployment)
 

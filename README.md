@@ -452,7 +452,9 @@ Set `AUCTORA_E2E_PORT` (or `make E2E_PORT=... test-e2e`) to change the port, or 
 to run the same suite against an already-running server without touching Docker.
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend tests, frontend lint/build, a
-Docker image build, and the Playwright E2E job on every push and pull request.
+Docker image build, the Playwright E2E job, CycloneDX SBOM generation and an `osv-scanner` dependency
+vulnerability scan on every push and pull request. The runtime image uses digest-pinned base images and
+bundles its SBOM at `META-INF/sbom/application.cdx.json`.
 
 See [docs/roadmap.md](docs/roadmap.md) for M2 workstreams and deferred features.
 

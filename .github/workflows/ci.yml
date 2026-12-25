@@ -74,6 +74,38 @@ jobs:
       - name: Build image
         run: docker build -t auctora:ci .
 
+  supply-chain:
+    name: SBOM and vulnerability scan
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Generate CycloneDX SBOM
+        run: mvn -B -f backend/pom.xml package -DskipTests
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: auctora-sbom
+          path: backend/target/bom.json
+
+      - name: OSV vulnerability scan
+        uses: google/osv-scanner-action@v2
+        with:
+          scan-args: |-
+            --lockfile=backend/pom.xml
+            --lockfile=frontend/package-lock.json
+            --lockfile=e2e/package-lock.json
+
   e2e:
     name: End-to-end (Playwright + Docker Compose)
     runs-on: ubuntu-latest
