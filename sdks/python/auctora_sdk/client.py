@@ -91,8 +91,11 @@ class AuctoraClient:
 
     # ------------------------------------------------------------------ human auth & workspace
 
-    def signup(self, name: str, email: str, password: str) -> dict[str, Any]:
-        return self.request("POST", "/api/auth/signup", body={"name": name, "email": email, "password": password}, auth="none")
+    def signup(self, name: str, email: str, password: str, workspace_name: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"name": name, "email": email, "password": password}
+        if workspace_name:
+            body["workspaceName"] = workspace_name
+        return self.request("POST", "/api/auth/signup", body=body, auth="none")
 
     def login(self, email: str, password: str) -> dict[str, Any]:
         return self.request("POST", "/api/auth/login", body={"email": email, "password": password}, auth="none")

@@ -32,6 +32,7 @@ export default function Login() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [workspaceName, setWorkspaceName] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,7 +69,12 @@ export default function Login() {
         mode === 'signup'
           ? await api<AuthResult>('/api/auth/signup', {
               method: 'POST',
-              body: { name: name.trim(), email: email.trim(), password },
+              body: {
+                name: name.trim(),
+                email: email.trim(),
+                password,
+                ...(workspaceName.trim() ? { workspaceName: workspaceName.trim() } : {}),
+              },
               token: null,
             })
           : await api<AuthResult>('/api/auth/login', {
@@ -188,6 +194,21 @@ export default function Login() {
                   autoComplete="name"
                   required
                   maxLength={120}
+                />
+              </div>
+            )}
+            {mode === 'signup' && (
+              <div>
+                <label className="label" htmlFor="workspace-name">
+                  Workspace name <span className="normal-case tracking-normal text-slate-500">(optional)</span>
+                </label>
+                <input
+                  id="workspace-name"
+                  className="input"
+                  placeholder="My Workspace"
+                  value={workspaceName}
+                  onChange={(e) => setWorkspaceName(e.target.value)}
+                  maxLength={100}
                 />
               </div>
             )}

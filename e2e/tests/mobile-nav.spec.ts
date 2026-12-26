@@ -21,7 +21,7 @@ test('mobile navigation reaches all pages and closes cleanly', async ({ page }) 
   await expect(nav.getByRole('link', { name: 'Tools' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Credentials' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Settings' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Acme Support/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /My Workspace/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
 
   await nav.getByRole('link', { name: 'Tools' }).click()

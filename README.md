@@ -202,8 +202,10 @@ The image defaults to the `dev` profile; add `-e SPRING_PROFILES_ACTIVE=prod` (w
 
 ## Blank-slate workspaces, custom tools and the optional demo template
 
-Every new user gets an isolated **empty workspace**: no agent, tools, credentials, policy or demo records.
-Define your own in the dashboard:
+Every new user gets an isolated **empty workspace** named *My Workspace* (or `workspaceName` from the signup
+request): no agent, tools, credentials, policy or demo records. The dashboard ships a built-in **Guide & docs**
+page (`/docs`, linked in the sidebar) with a 7-step setup path, a "Where do I go when…" lookup, core concepts and
+API quick-start snippets. Define your own in the dashboard:
 
 - **Tools → New tool** (`POST /api/workspaces/{ws}/tools`, admin only) registers a custom tool with a name,
   READ/WRITE category, risk level, JSON input schema, HTTP method and HTTPS execution endpoint; an optional

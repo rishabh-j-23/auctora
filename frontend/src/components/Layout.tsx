@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  BookOpen,
   Bot,
   Check,
   ChevronsUpDown,
@@ -299,6 +300,10 @@ export default function Layout() {
     {
       label: 'Trust',
       items: [{ to: '/audit', label: 'Audit log', icon: ScrollText }],
+    },
+    {
+      label: 'Help',
+      items: [{ to: '/docs', label: 'Guide & docs', icon: BookOpen }],
     },
   ]
 

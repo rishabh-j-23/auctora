@@ -27,7 +27,7 @@ test('deployment serves a healthy prod app and bundled dashboard', async ({ requ
   expect(assetRes.headers()['cache-control']).toMatch(/max-age=31536000/)
 
   // SPA deep links fall back to index.html with no-cache, not 404.
-  for (const route of ['/login', '/playground', '/approvals', '/team', '/audit']) {
+  for (const route of ['/login', '/playground', '/approvals', '/team', '/audit', '/docs']) {
     const res = await request.get(route)
     expect(res.status(), `GET ${route}`).toBe(200)
     expect(await res.text()).toContain('<div id="root"></div>')

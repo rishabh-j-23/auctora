@@ -134,6 +134,31 @@ export default function OverviewPage() {
         </div>
       )}
 
+      {data && data.agentsActive === 0 && data.toolsEnabled === 0 && (
+        <div className="mb-4">
+          <Alert tone="sky">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-medium">Your workspace is clean and ready to configure</div>
+                <div className="mt-0.5 text-[12.5px] opacity-85">
+                  No agents, tools, credentials or policies yet. Follow the built-in setup guide, or load the optional demo template.
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link to="/docs" className="inline-flex h-8 items-center rounded-lg bg-sky-400/15 px-3 text-xs font-semibold text-sky-200 ring-1 ring-inset ring-sky-400/25 hover:bg-sky-400/25">
+                  Open setup guide
+                </Link>
+                {isAdmin && (
+                  <Button size="sm" variant="secondary" loading={resetDemo.isPending} onClick={() => resetDemo.mutate()}>
+                    <RefreshCw className="h-3.5 w-3.5" /> Load demo data
+                  </Button>
+                )}
+              </div>
+            </div>
+          </Alert>
+        </div>
+      )}
+
       {query.isLoading && <div className="space-y-4"><Skeleton className="h-56" /><Skeleton className="h-64" /></div>}
       {query.error && <Alert tone="rose">{errorMessage(query.error)}</Alert>}
 

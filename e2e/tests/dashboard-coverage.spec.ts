@@ -122,3 +122,15 @@ test('OWNER can register an OAuth provider with all fields', async ({ page }) =>
   await page.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText(/No OAuth providers configured/)).toBeVisible()
 })
+
+test('clean signup leads to built-in setup guide', async ({ page }) => {
+  await signupInBrowser(page, `clean-ui-${randomUUID().slice(0, 10)}@example.com`)
+  await expect(page.getByRole('button', { name: /My Workspace/ })).toBeVisible()
+  await expect(page.getByText('Your workspace is clean and ready to configure')).toBeVisible()
+  await page.getByRole('link', { name: 'Open setup guide' }).click()
+  await expect(page).toHaveURL('/docs')
+  await expect(page.getByRole('heading', { name: /7 steps to a working workspace/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Where do I go when…' })).toBeVisible()
+  await page.getByRole('link', { name: 'Open', exact: true }).first().click()
+  await expect(page).toHaveURL('/tools')
+})

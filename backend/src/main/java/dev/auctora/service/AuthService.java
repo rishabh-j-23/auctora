@@ -34,6 +34,10 @@ public class AuthService {
     }
 
     public AuthResult signup(String name, String email, String password) {
+        return signup(name, email, password, null);
+    }
+
+    public AuthResult signup(String name, String email, String password, String requestedWorkspaceName) {
         String normalizedEmail = normalizeEmail(email);
         if (name == null || name.isBlank()) {
             throw ApiException.badRequest("invalid_name", "Your name is required.");
@@ -47,8 +51,8 @@ public class AuthService {
         String userId = Ids.uuid();
         String workspaceId = Ids.uuid();
         OffsetDateTime now = Ids.now();
-        String workspaceName = "Acme Support";
-        String slug = "acme-support-" + workspaceId.substring(0, 6);
+        String workspaceName = cleanWorkspaceName(requestedWorkspaceName);
+        String slug = workspaceSlug(workspaceName, workspaceId);
         String hash = passwordEncoder.encode(password);
 
         // Bootstrap writes commit before team initialization so the RLS-enforced transaction
@@ -142,8 +146,8 @@ public class AuthService {
                     .param("id", userId).param("email", normalizedEmail).param("name", displayName)
                     .param("hash", hash).param("at", now).update();
             jdbc.sql("INSERT INTO workspaces (id, name, slug, owner_user_id, created_at) VALUES (:id, :name, :slug, :owner, :at)")
-                    .param("id", workspaceId).param("name", "Acme Support")
-                    .param("slug", "acme-support-" + workspaceId.substring(0, 6))
+                    .param("id", workspaceId).param("name", "My Workspace")
+                    .param("slug", "my-workspace-" + workspaceId.substring(0, 6))
                     .param("owner", userId).param("at", now).update();
             jdbc.sql("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (:ws, :user, 'ADMIN', :at)")
                     .param("ws", workspaceId).param("user", userId).param("at", now).update();
@@ -263,6 +267,25 @@ public class AuthService {
             throw ApiException.badRequest("invalid_email", "A valid email address is required.");
         }
         return email.trim().toLowerCase();
+    }
+
+    private static String cleanWorkspaceName(String requested) {
+        if (requested == null || requested.isBlank()) {
+            return "My Workspace";
+        }
+        String cleaned = requested.trim();
+        if (cleaned.length() > 100) {
+            throw ApiException.badRequest("invalid_workspace", "Workspace name must be 1–100 characters.");
+        }
+        return cleaned;
+    }
+
+    private static String workspaceSlug(String name, String workspaceId) {
+        String slug = name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+        if (slug.isEmpty()) {
+            slug = "workspace";
+        }
+        return slug + "-" + workspaceId.substring(0, 6);
     }
 
     private record UserRow(String id, String email, String name, String passwordHash) {

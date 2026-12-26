@@ -78,7 +78,8 @@ cross-tenant lookup returns `404`, never a permission error that would leak exis
 
 ### Tenant provisioning
 
-`POST /api/auth/signup` creates the user and a workspace named *Acme Support* with an `OWNER` membership for the
+`POST /api/auth/signup` creates the user and a clean workspace (default name *My Workspace*, or `workspaceName` from the
+request) with an `OWNER` membership for the
 first account on a fresh installation (`ADMIN` for later signups) — **no demo resources are seeded**. `POST /api/workspaces/{ws}/demo/reset` (also triggered by scripted Playground scenarios)
 idempotently restores the optional demo template via `SeedService`: Support Agent, four built-in tools,
 **Support Safety Policy v1**, a random demo billing credential (`demo_billing_…`) and sample SaaS records.

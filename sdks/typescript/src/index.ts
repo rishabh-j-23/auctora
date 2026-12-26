@@ -492,7 +492,7 @@ export class AuctoraClient {
 
   // ------------------------------------------------------------------ human auth & workspace
 
-  signup(input: { name: string; email: string; password: string }): Promise<AuthResult> {
+  signup(input: { name: string; email: string; password: string; workspaceName?: string }): Promise<AuthResult> {
     return this.request('POST', '/api/auth/signup', { body: input, auth: 'none' })
   }
 

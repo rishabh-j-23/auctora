@@ -46,7 +46,7 @@ public class AuthController {
 
     @PostMapping("/auth/signup")
     public AuthService.AuthResult signup(@Valid @RequestBody SignupRequest request) {
-        return authService.signup(request.name(), request.email(), request.password());
+        return authService.signup(request.name(), request.email(), request.password(), request.workspaceName());
     }
 
     @PostMapping("/auth/login")
@@ -67,7 +67,8 @@ public class AuthController {
 
     public record SignupRequest(@NotBlank(message = "is required") @Size(max = 120) String name,
                                 @NotBlank(message = "is required") @Email(message = "must be a valid email") String email,
-                                @NotBlank(message = "is required") @Size(min = 8, max = 200, message = "must be at least 8 characters") String password) {
+                                @NotBlank(message = "is required") @Size(min = 8, max = 200, message = "must be at least 8 characters") String password,
+                                @Size(max = 100) String workspaceName) {
     }
 
     public record OidcExchangeRequest(String code) {
