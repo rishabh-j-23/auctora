@@ -200,7 +200,7 @@ function NavGroups({
     <div className="space-y-5">
       {groups.map((group) => (
         <div key={group.label}>
-          <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+          <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
             {group.label}
           </div>
           <div className="space-y-0.5">
@@ -383,7 +383,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={doLogout}
-              className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white/[0.06] hover:text-white"
               title="Sign out"
               aria-label="Sign out"
             >
@@ -417,7 +417,7 @@ export default function Layout() {
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
               aria-expanded={mobileOpen}
-              className="cursor-pointer rounded-lg p-2 text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -443,7 +443,7 @@ export default function Layout() {
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation"
-                className="ml-auto cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                className="ml-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -485,7 +485,7 @@ export default function Layout() {
                   type="button"
                   onClick={doLogout}
                   aria-label="Sign out"
-                  className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-white"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-white/[0.06] hover:text-white"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>

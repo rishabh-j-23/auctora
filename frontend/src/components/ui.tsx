@@ -217,7 +217,7 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors before:absolute before:-inset-2.5 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? 'bg-emerald-400' : 'bg-slate-700'
       }`}
     >
@@ -362,7 +362,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400/60"
             aria-label="Close"
           >
             <X className="h-4 w-4" />

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,
@@ -256,7 +256,7 @@ export default function ToolsPage() {
                     <div className="mt-1 flex items-center gap-1">
                       <button
                         type="button"
-                        className="cursor-pointer rounded-md p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.06] hover:text-white"
                         aria-label={`Edit ${tool.name}`}
                         title="Edit tool"
                         onClick={() => setEditing(tool)}
@@ -265,7 +265,7 @@ export default function ToolsPage() {
                       </button>
                       <button
                         type="button"
-                        className="cursor-pointer rounded-md p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-300"
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-rose-500/10 hover:text-rose-300"
                         aria-label={`Delete ${tool.name}`}
                         title="Delete tool"
                         disabled={deleting}
@@ -316,6 +316,10 @@ function ToolFormModal({
   const queryClient = useQueryClient()
   const [form, setForm] = useState<ToolFormState>(() => (tool ? formFromTool(tool) : blankForm()))
   const [formError, setFormError] = useState<string | null>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (formError) errorRef.current?.focus()
+  }, [formError])
   const credentialsQuery = useQuery({
     queryKey: ['credentials', ws],
     queryFn: () => api<Credential[]>(`/api/workspaces/${ws}/credentials`),
@@ -372,6 +376,11 @@ function ToolFormModal({
           save.mutate()
         }}
       >
+        {formError && (
+          <div ref={errorRef} tabIndex={-1} className="mb-4 outline-none">
+            <Alert tone="rose">{formError}</Alert>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="tool-name">Tool name</label>
@@ -380,6 +389,7 @@ function ToolFormModal({
               className="input font-mono text-[13px]"
               placeholder="orders.get_status"
               value={form.name}
+              aria-invalid={Boolean(formError) && !form.name.trim()}
               disabled={Boolean(tool) || save.isPending}
               onChange={(e) => set('name', e.target.value)}
               spellCheck={false}
@@ -393,6 +403,7 @@ function ToolFormModal({
               className="input"
               placeholder="Get order status"
               value={form.title}
+              aria-invalid={Boolean(formError) && !form.title.trim()}
               disabled={save.isPending}
               onChange={(e) => set('title', e.target.value)}
             />
@@ -442,6 +453,7 @@ function ToolFormModal({
               className="input font-mono text-[13px]"
               placeholder="https://api.example.com/v1/orders/status"
               value={form.targetUrl}
+              aria-invalid={Boolean(formError) && !form.targetUrl.trim()}
               disabled={save.isPending}
               onChange={(e) => set('targetUrl', e.target.value)}
               spellCheck={false}
@@ -485,6 +497,7 @@ function ToolFormModal({
               id="tool-schema"
               className="input min-h-28 font-mono text-[12.5px]"
               value={form.inputSchema}
+              aria-invalid={Boolean(formError) && !form.inputSchema.trim()}
               disabled={save.isPending}
               onChange={(e) => set('inputSchema', e.target.value)}
               spellCheck={false}
@@ -495,7 +508,6 @@ function ToolFormModal({
           </div>
         </div>
 
-        {formError && <Alert tone="rose">{formError}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button
