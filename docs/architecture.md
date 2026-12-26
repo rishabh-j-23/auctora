@@ -468,7 +468,7 @@ optional and used only with the `dev` profile.
   Maven's `maven-resources-plugin` copies `../frontend/dist` into `target/classes/static`; if the frontend is
   not built, the copy is skipped and only the API is served.
 - **Profiles:** `application.yml` sets `spring.profiles.default: dev`, so no `SPRING_PROFILES_ACTIVE` means
-  **`dev`**: PostgreSQL at `jdbc:postgresql://localhost:5432/auctora` (user `auctora`, password from `SPRING_DATASOURCE_PASSWORD`, meant to be
+  **`dev`**: PostgreSQL at `jdbc:postgresql://localhost:5432/auctora` (user/password `auctora` hardcoded for local dev, meant to be
   started with `docker compose -f docker-compose.dev.yml up -d`; override via `SPRING_DATASOURCE_*`), both
   Flyway locations (`common` + `postgresql`), mandatory operator secrets, and CORS allowing `AUCTORA_FRONTEND_ORIGIN`
   (default `http://localhost:5173`) plus `http://localhost:5173` and `http://127.0.0.1:5173`. **`prod`**
@@ -481,7 +481,7 @@ optional and used only with the `dev` profile.
   healthcheck on `/actuator/health`. `docker-compose.yml` adds PostgreSQL 16 with a health-gated dependency,
   runs the app with `SPRING_PROFILES_ACTIVE=prod`, and requires the JWT, master-key and database secrets.
   `docker-compose.dev.yml` is the matching database-only file for local `dev` runs (credentials
-  `auctora` / `AUCTORA_DEV_DB_PASSWORD` on port 5432, data in the `auctora-dev-pgdata` volume).
+  `auctora`/`auctora` on port 5432, data in the `auctora-dev-pgdata` volume). JWT/master secrets remain operator-supplied.
 - **Startup checks:** `StartupChecks` fails fast in every profile when `AUCTORA_JWT_SECRET` is shorter than 32 chars or `AUCTORA_MASTER_KEY` is shorter than 24 chars (no defaults are bundled). It also
   reports whether a bundled dashboard was found (`classpath:static/index.html`), warning loudly in `prod` if
   the jar was built without the frontend.

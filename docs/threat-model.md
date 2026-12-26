@@ -263,7 +263,8 @@ BYOK keys.
 - Minimal dependency surface (Spring Boot web/security/oauth2 resource server/jdbc/validation/actuator/flyway,
   Nimbus JOSE, PostgreSQL driver, test-only H2, React/Vite/Tailwind/TanStack Query/lucide-react/react-router-dom).
 - `StartupChecks` fails fast on missing or weak `AUCTORA_JWT_SECRET` / `AUCTORA_MASTER_KEY` in **every** profile;
-  no default secrets are bundled. Both Compose files require operator-supplied secrets.
+  no default secrets are bundled. Both Compose files require operator-supplied JWT/master secrets; only the
+  local `dev` database password is hardcoded (`auctora`), while prod requires `AUCTORA_DB_PASSWORD`.
 - The `dev` and `prod` profiles are explicit (`application-dev.yml` / `application-prod.yml`, with `dev` as
   `spring.profiles.default`). `prod` uses PostgreSQL, has no default JWT/master-key secrets, and limits CORS to
   same-origin unless `AUCTORA_FRONTEND_ORIGIN` is set.

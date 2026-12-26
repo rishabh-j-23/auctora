@@ -95,13 +95,11 @@ More detail: [docs/architecture.md](docs/architecture.md).
 ### Option A - local development (`dev` profile + PostgreSQL)
 
 ```bash
-# 0. Provide your own secrets and dev database password (nothing is bundled)
-export AUCTORA_DEV_DB_PASSWORD="$(openssl rand -base64 24)"
+# 0. Provide your own JWT and master secrets (nothing is bundled)
 export AUCTORA_JWT_SECRET="$(openssl rand -base64 48)"
 export AUCTORA_MASTER_KEY="$(openssl rand -base64 48)"
-export SPRING_DATASOURCE_PASSWORD="$AUCTORA_DEV_DB_PASSWORD"
 
-# 1. Start PostgreSQL 16 on localhost:5432 (db/user auctora, your password above)
+# 1. Start PostgreSQL 16 on localhost:5432 (db/user/password: auctora, local dev only)
 docker compose -f docker-compose.dev.yml up -d
 
 # 2. Build the dashboard once (automatically compiles the shared @auctora/sdk)
@@ -136,7 +134,7 @@ and runs both Flyway migration sets against PostgreSQL. Override with `SPRING_DA
 
 | Profile | Activated by | Database | Secrets | CORS | Use for |
 | --- | --- | --- | --- | --- | --- |
-| **`dev`** (default) | nothing, or `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL 16 on `localhost:5432` via `docker-compose.dev.yml` (db/user `auctora`, password from `AUCTORA_DEV_DB_PASSWORD` / `SPRING_DATASOURCE_PASSWORD`) | `AUCTORA_JWT_SECRET` and `AUCTORA_MASTER_KEY` are **mandatory in every profile** | `AUCTORA_FRONTEND_ORIGIN` (default `http://localhost:5173`) + `http://localhost:5173` / `http://127.0.0.1:5173` | local development, demos |
+| **`dev`** (default) | nothing, or `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL 16 on `localhost:5432` via `docker-compose.dev.yml` (db/user/password `auctora` hardcoded for local dev; override with `SPRING_DATASOURCE_*`) | `AUCTORA_JWT_SECRET` and `AUCTORA_MASTER_KEY` are **mandatory in every profile** | `AUCTORA_FRONTEND_ORIGIN` (default `http://localhost:5173`) + `http://localhost:5173` / `http://127.0.0.1:5173` | local development, demos |
 | **`prod`** | `SPRING_PROFILES_ACTIVE=prod` | PostgreSQL 16 from `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` (defaults to `jdbc:postgresql://localhost:5432/auctora`) | `AUCTORA_JWT_SECRET` (≥ 32 chars, no `change-me`) and `AUCTORA_MASTER_KEY` (≥ 24 chars, no `change-me`) are **mandatory** — missing or weak values abort startup | same-origin only unless `AUCTORA_FRONTEND_ORIGIN` names one allowed origin | single VM / container deployments |
 | **`test`** | `@ActiveProfiles("test")` in the test suite | in-memory H2 | fixed test secrets | — | integration tests |
 

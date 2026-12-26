@@ -3,7 +3,7 @@ server:
   error:
     include-message: always
   tomcat:
-    max-http-form-post-size: ${AUCTORA_MAX_BODY_BYTES:262144}
+    max-http-form-post-size: 262144
 
 spring:
   application:

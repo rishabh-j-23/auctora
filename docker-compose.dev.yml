@@ -15,7 +15,8 @@ services:
     environment:
       POSTGRES_DB: auctora
       POSTGRES_USER: auctora
-      POSTGRES_PASSWORD: ${AUCTORA_DEV_DB_PASSWORD:?Set AUCTORA_DEV_DB_PASSWORD}
+      # Local dev database only; prod requires operator-supplied AUCTORA_DB_PASSWORD.
+      POSTGRES_PASSWORD: auctora
     ports:
       - "${AUCTORA_DEV_DB_PORT:-5432}:5432"
     volumes:
