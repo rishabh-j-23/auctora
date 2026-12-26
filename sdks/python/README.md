@@ -27,7 +27,7 @@ child = agent.delegate(other_agent_id, "Check order 1042")
 anchor = human.audit_anchor(auth["activeWorkspaceId"])
 ```
 
-`dpop_proof(method, htu, access_token)` can be supplied for deployments with `AUCTORA_DPOP_ENABLED=true`.
+`dpop_proof(method, htu, access_token)` can be supplied for deployments with DPoP enabled in Settings → Instance.
 API failures raise `AuctoraError` with `status`, `code` and `message`.
 
 ## CLI

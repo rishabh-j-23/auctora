@@ -7,7 +7,7 @@ export interface AuctoraClientOptions {
   baseUrl: string
   humanToken?: string
   agentToken?: string
-  /** Optional RFC 9449 ES256 proof generator for deployments with AUCTORA_DPOP_ENABLED=true. */
+  /** Optional RFC 9449 ES256 proof generator for deployments with DPoP enabled in Settings. */
   makeDpopProof?: (method: string, htu: string, accessToken?: string) => string | Promise<string>
   /** Called when a request with a bearer token receives 401 (e.g. to clear UI session state). */
   onUnauthorized?: () => void

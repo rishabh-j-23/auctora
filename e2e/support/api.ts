@@ -85,7 +85,7 @@ export interface Tenant {
 
 export const TEST_PASSWORD = 'correct-horse-42'
 
-/** Signs up a fresh, isolated tenant with a seeded workspace. */
+/** Signs up a fresh, isolated tenant and explicitly restores the demo template. */
 export async function createTenant(request: APIRequestContext, label = 'e2e'): Promise<Tenant> {
   const suffix = randomUUID().slice(0, 10)
   const name = `${label} Tester`
@@ -95,7 +95,7 @@ export async function createTenant(request: APIRequestContext, label = 'e2e'): P
   if (res.status !== 200 || !res.body?.token) {
     throw new Error(`signup failed (${res.status}): ${res.text}`)
   }
-  return {
+  const tenant: Tenant = {
     name,
     email,
     password: TEST_PASSWORD,
@@ -103,6 +103,11 @@ export async function createTenant(request: APIRequestContext, label = 'e2e'): P
     workspaceId: res.body.activeWorkspaceId,
     api: api.withToken(res.body.token),
   }
+  const seeded = await tenant.api.post(`/api/workspaces/${tenant.workspaceId}/demo/reset`)
+  if (seeded.status !== 200) {
+    throw new Error(`demo seed failed (${seeded.status}): ${seeded.text}`)
+  }
+  return tenant
 }
 
 export const DRAFT_RULES = [

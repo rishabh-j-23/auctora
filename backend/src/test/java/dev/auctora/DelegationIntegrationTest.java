@@ -38,9 +38,12 @@ class DelegationIntegrationTest {
     }
 
     private String signup() throws Exception {
-        return postJson("/api/auth/signup", null, "{\"name\":\"Delegation Tester\",\"email\":\"del-"
-                + UUID.randomUUID() + "@example.com\",\"password\":\"correct-horse-42\"}")
-                .get("token").asText();
+        JsonNode signup = postJson("/api/auth/signup", null, "{\"name\":\"Delegation Tester\",\"email\":\"del-"
+                + UUID.randomUUID() + "@example.com\",\"password\":\"correct-horse-42\"}");
+        String token = signup.get("token").asText();
+        String ws = signup.get("activeWorkspaceId").asText();
+        postJson("/api/workspaces/" + ws + "/demo/reset", token, "{}");
+        return token;
     }
 
     private String rootToken(String human, String ws) throws Exception {

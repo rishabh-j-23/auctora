@@ -52,6 +52,9 @@ class InstanceSettingsIntegrationTest {
         String human = mapper.readTree(signup).get("token").asText();
         String ws = mapper.readTree(signup).get("activeWorkspaceId").asText();
         String humanEmail = mapper.readTree(signup).get("user").get("email").asText();
+        mockMvc.perform(post("/api/workspaces/" + ws + "/demo/reset")
+                        .header("Authorization", "Bearer " + human))
+                .andReturn();
         // Promote to global OWNER so instance settings can be read/updated regardless of test order.
         jdbc.sql("UPDATE memberships SET role = 'OWNER' WHERE user_id = (SELECT id FROM users WHERE email = :email)")
                 .param("email", humanEmail).update();

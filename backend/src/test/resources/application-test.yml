@@ -15,6 +15,9 @@ auctora:
   approval-ttl-seconds: 300
   # RLS is PostgreSQL-specific; tests exercise application-level isolation on H2.
   rls-enabled: false
+  tools:
+    # Allows http://localhost endpoints for custom-tool HTTP execution tests.
+    allow-local-http: true
   # Rate limiting is verified in HardeningIntegrationTest; disabled for the standard suite
   # so many tests sharing one client IP cannot interfere with each other.
   # Server-enforced limits stay on; tests use generous buckets (HardeningIntegrationTest overrides tightly).

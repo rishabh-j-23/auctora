@@ -369,7 +369,7 @@ export default function OverviewPage() {
             </p>
           </div>
           <div className="flex items-center gap-2 text-[11px] text-slate-500">
-            <Wrench className="h-3.5 w-3.5" /> 4 built-in tools enabled
+            <Wrench className="h-3.5 w-3.5" /> {data?.toolsEnabled ?? 0} {data?.toolsEnabled === 1 ? 'tool' : 'tools'} enabled
             <span className="mx-1 text-slate-700">·</span>
             <DecisionBadge decision="ALLOW" /> <DecisionBadge decision="ASK" /> <DecisionBadge decision="DENY" />
             <StatusBadge status="EXECUTED" />

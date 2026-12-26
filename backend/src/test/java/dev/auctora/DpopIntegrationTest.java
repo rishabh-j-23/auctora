@@ -77,6 +77,9 @@ class DpopIntegrationTest {
         JsonNode signupJson = mapper.readTree(signup);
         String humanToken = signupJson.get("token").asText();
         String ws = signupJson.get("activeWorkspaceId").asText();
+        mockMvc.perform(post("/api/workspaces/" + ws + "/demo/reset")
+                        .header("Authorization", "Bearer " + humanToken))
+                .andReturn();
         String agentId = mapper.readTree(mockMvc.perform(get("/api/workspaces/" + ws + "/agents")
                         .header("Authorization", "Bearer " + humanToken))
                 .andReturn().getResponse().getContentAsString()).get(0).get("id").asText();

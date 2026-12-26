@@ -47,12 +47,12 @@ test('dashboard shows demo status and can delete demo data', async ({ page }) =>
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL('/')
 
-  await expect(page.getByText('Demo data present')).toBeVisible()
-  await page.getByRole('button', { name: 'Delete demo data' }).click()
-  await expect(page.getByText('Demo data deleted').first()).toBeVisible()
-
-  await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByText('Demo data deleted').first()).toBeVisible()
   await page.getByRole('button', { name: 'Reset demo data' }).click()
-  await expect(page.getByText('Demo data present')).toBeVisible()
+  await expect(page.getByText('Demo data present').first()).toBeVisible()
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByText('Demo data present').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Delete demo data' }).click()
+  await expect(page.getByText('Demo data deleted').first()).toBeVisible()
 })

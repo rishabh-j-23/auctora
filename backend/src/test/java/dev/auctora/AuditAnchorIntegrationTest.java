@@ -37,7 +37,12 @@ class AuditAnchorIntegrationTest {
                         .content("{\"name\":\"Anchor Tester\",\"email\":\"anchor-"
                                 + UUID.randomUUID() + "@example.com\",\"password\":\"correct-horse-42\"}"))
                 .andReturn().getResponse().getContentAsString();
-        return mapper.readTree(res).get("token").asText();
+        String token = mapper.readTree(res).get("token").asText();
+        String ws = mapper.readTree(res).get("activeWorkspaceId").asText();
+        mockMvc.perform(post("/api/workspaces/" + ws + "/demo/reset")
+                        .header("Authorization", "Bearer " + token))
+                .andReturn();
+        return token;
     }
 
     @Test

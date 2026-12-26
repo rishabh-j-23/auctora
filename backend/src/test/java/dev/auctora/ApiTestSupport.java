@@ -133,13 +133,26 @@ public abstract class ApiTestSupport {
         return List.of(names);
     }
 
-    protected Tenant signup() {
+    /** Signs up a blank workspace with no demo agent, tools, credential, policy or SaaS records. */
+    protected Tenant signupBlank() {
         String email = "test-" + UUID.randomUUID().toString().substring(0, 10) + "@example.com";
         Res res = post("/api/auth/signup",
                 map("name", "Test User", "email", email, "password", "correct-horse-42"), null);
         assertThat(res.status()).as("signup: %s", res.raw()).isEqualTo(200);
         return new Tenant(res.text("token"), res.text("activeWorkspaceId"), email,
                 res.body().path("user").path("id").asText());
+    }
+
+    protected Tenant signup() {
+        Tenant tenant = signupBlank();
+        seedDemo(tenant);
+        return tenant;
+    }
+
+    /** Restores the optional demo template (tools, agent, policy, credential, records) for tests. */
+    protected void seedDemo(Tenant tenant) {
+        Res seeded = post("/api/workspaces/" + tenant.workspaceId() + "/demo/reset", null, tenant.token());
+        assertThat(seeded.status()).as("seed demo: %s", seeded.raw()).isEqualTo(200);
     }
 
     protected AgentCredentials rotateAgentSecret(Tenant tenant) {

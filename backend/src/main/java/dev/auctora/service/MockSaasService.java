@@ -66,8 +66,8 @@ public class MockSaasService {
                         """)
                 .param("ws", workspaceId).param("c", COLLECTION).param("e", ENTITY)
                 .query(String.class).optional().orElse(null);
-        // No row yet means the next tool call will auto-seed the demo workspace.
-        if (json == null) return true;
+        // No row means the demo template has never been restored for this workspace.
+        if (json == null) return false;
         try {
             MockState state = mapper.readValue(json, MockState.class);
             return !state.customers().isEmpty() || !state.orders().isEmpty() || !state.tickets().isEmpty();
@@ -210,9 +210,9 @@ public class MockSaasService {
                     .param("ws", workspaceId).param("c", COLLECTION).param("e", ENTITY)
                     .query(String.class).optional().orElse(null);
             if (json == null) {
-                MockState seeded = seed();
-                save(workspaceId, seeded);
-                return seeded;
+                MockState empty = new MockState(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+                save(workspaceId, empty);
+                return empty;
             }
             try {
                 return mapper.readValue(json, MockState.class);

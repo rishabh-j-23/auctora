@@ -10,6 +10,7 @@ import dev.auctora.service.AuditExportService;
 import dev.auctora.service.AuditService;
 import dev.auctora.service.AuthService;
 import dev.auctora.service.CryptoService;
+import dev.auctora.service.SeedService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -53,6 +54,9 @@ class AuditExportIntegrationTest {
     @Autowired
     private AuditExportService exporter;
 
+    @Autowired
+    private SeedService seedService;
+
     private record Captured(String body, String sequenceRange, String signature, String workspaceHeader) {
     }
 
@@ -64,8 +68,11 @@ class AuditExportIntegrationTest {
 
     @Test
     void pushesSignedNdjsonBatchesAndRetriesWithoutAdvancingCursorOnFailure() throws Exception {
-        String ws = auth.signup("Export Tester", "export-" + UUID.randomUUID() + "@example.com",
-                "correct-horse-42").activeWorkspaceId();
+        var signupResult = auth.signup("Export Tester", "export-" + UUID.randomUUID() + "@example.com",
+                "correct-horse-42");
+        String ws = signupResult.activeWorkspaceId();
+        dev.auctora.config.TenantContext.runWith(ws,
+                () -> seedService.seedDemo(ws, signupResult.user().id()));
 
         AtomicReference<Captured> captured = new AtomicReference<>();
         AtomicInteger statusCode = new AtomicInteger(200);

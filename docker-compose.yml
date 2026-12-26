@@ -42,8 +42,6 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${AUCTORA_DB_PASSWORD}
       AUCTORA_JWT_SECRET: ${AUCTORA_JWT_SECRET:?Set AUCTORA_JWT_SECRET (at least 32 random characters)}
       AUCTORA_MASTER_KEY: ${AUCTORA_MASTER_KEY:?Set AUCTORA_MASTER_KEY (at least 24 random characters)}
-      AUCTORA_TOKEN_TTL: ${AUCTORA_TOKEN_TTL:-900}
-      AUCTORA_APPROVAL_TTL: ${AUCTORA_APPROVAL_TTL:-300}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1"]

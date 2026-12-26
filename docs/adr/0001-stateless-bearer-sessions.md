@@ -28,7 +28,7 @@ session store, and keeps the backend horizontal-scaling-friendly for the future.
   hand-written JWT servlet filter. `POST /api/auth/logout` is a no-op placeholder because the server keeps no
   session state.
 - Agent tokens are a separate HS256 token type (`typ=agent`) signed with the same secret but minted only by
-  `/api/v1/tokens`, with a shorter TTL (`AUCTORA_TOKEN_TTL`, default 15 minutes), a `jti` recorded in
+  `/api/v1/tokens`, with a shorter TTL (OWNER-configured `tokenTtlSeconds`, default 15 minutes), a `jti` recorded in
   `issued_tokens`, and a `token_families` row that supports revocation. The decoders enforce the token-type claim,
   so the two token types are rejected on each other's endpoints; revocation and agent status are still checked in
   `ActionService` against the database.

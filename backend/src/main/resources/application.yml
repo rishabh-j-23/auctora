@@ -28,17 +28,18 @@ spring:
           no-cache: true
 
 auctora:
-  token-ttl-seconds: ${AUCTORA_TOKEN_TTL:900}
-  approval-ttl-seconds: ${AUCTORA_APPROVAL_TTL:300}
+  # Defaults for OWNER-managed settings, persisted in instance_settings via /api/settings.
+  token-ttl-seconds: 900
+  approval-ttl-seconds: 300
   # Only enable when running behind a trusted reverse proxy that sets X-Forwarded-For.
   trust-proxy-headers: ${AUCTORA_TRUST_PROXY_HEADERS:false}
   # PostgreSQL RLS enforcement (runtime queries drop to the auctora_app role).
   rls-enabled: ${AUCTORA_RLS_ENABLED:true}
-  # DPoP sender-constrained agent tokens (opt-in during M2 rollout).
-  dpop-enabled: ${AUCTORA_DPOP_ENABLED:false}
-  delegation-max-depth: ${AUCTORA_DELEGATION_MAX_DEPTH:3}
+  # DPoP sender-constrained agent tokens.
+  dpop-enabled: false
+  delegation-max-depth: 3
   request:
-    max-body-bytes: ${AUCTORA_MAX_BODY_BYTES:262144}
+    max-body-bytes: 262144
   # Server-enforced rate limits (always on; not editable from the dashboard).
   rate-limit:
     window-seconds: ${AUCTORA_RATE_LIMIT_WINDOW_SECONDS:60}
@@ -47,11 +48,11 @@ auctora:
     gateway-per-minute: ${AUCTORA_RATE_LIMIT_GATEWAY:300}
     api-per-minute: ${AUCTORA_RATE_LIMIT_API:600}
   audit-export:
-    url: ${AUCTORA_AUDIT_EXPORT_URL:}
-    secret: ${AUCTORA_AUDIT_EXPORT_SECRET:}
-    interval-seconds: ${AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS:300}
-    initial-delay-seconds: ${AUCTORA_AUDIT_EXPORT_INITIAL_DELAY_SECONDS:60}
-    batch-size: ${AUCTORA_AUDIT_EXPORT_BATCH_SIZE:500}
+    url: ""
+    secret: ""
+    interval-seconds: 300
+    initial-delay-seconds: 60
+    batch-size: 500
 
 management:
   endpoints:

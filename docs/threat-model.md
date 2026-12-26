@@ -104,11 +104,11 @@ are out of scope. Rotation of `AUCTORA_MASTER_KEY` invalidates stored ciphertext
 - `clientSecret` values are stored only as SHA-256 hashes (tokens are high-entropy random values) and compared
   in constant time. Rotating a secret reveals the new value once and revokes existing tokens and pending
   approvals.
-- **M2.4:** with `AUCTORA_DPOP_ENABLED=true`, agent tokens are sender-constrained to an ES256 P-256 JWK
+- **M2.4:** with OWNER-enabled `dpopEnabled`, agent tokens are sender-constrained to an ES256 P-256 JWK
   thumbprint (`dpop_jkt`) via fresh `DPoP` proofs (`htm`, `htu`, `ath`, `iat`, single-use `jti`), so a stolen
   token cannot be replayed from a different key/host. The `jti` replay guard is in-memory (single JVM).
 - **M3.1:** delegated child tokens inherit their parent's family and subject user, are capped by
-  `AUCTORA_DELEGATION_MAX_DEPTH`, cannot outlive their parent, and are checked against every ancestor on each
+  the OWNER-configured `delegationMaxDepth`, cannot outlive their parent, and are checked against every ancestor on each
   gateway call. Revoking a token or disabling an agent cascades revocation through the entire subtree.
 
 **Residual risk:** human tokens are stateless bearer JWTs valid for 12 hours; there is no server-side session
@@ -188,7 +188,7 @@ status transition and commit, the transaction rolls back and the request stays `
 - **M2.3:** `GET /api/workspaces/{ws}/audit/anchor` returns an HMAC-SHA256-signed head-hash snapshot;
   `POST .../anchor/verify` checks the signature and whether it still matches the current head, detecting
   truncation or recomputation relative to a stored anchor. Optional signed NDJSON batch push
-  (`AUCTORA_AUDIT_EXPORT_URL`) delivers events to an HTTPS SIEM/WORM sink with `X-Auctora-Signature`
+  (OWNER-configured `auditExportUrl`) delivers events to an HTTPS SIEM/WORM sink with `X-Auctora-Signature`
   and sequence-range headers; failed deliveries keep the cursor for retry.
 
 **Residual risk:** the chain is tamper-evident only relative to a stored anchor kept outside the database. Anyone with direct database write access can recompute a consistent chain or truncate its tail; operators must store signed anchors (or signed NDJSON exports) offsite on WORM/append-only storage and monitor export failures. Export cursors are in-memory, so a restart replays from sequence 1 (the sink must deduplicate by `workspaceId` + `seq`).
@@ -228,15 +228,19 @@ app in M1; configure them at the reverse proxy.
 
 **Mitigations**
 
-- The only admin-controllable outbound destination is the LLM `baseUrl` (`OPENAI_COMPATIBLE` requires one;
-  other providers may override their fixed default), which must start with `http://` or `https://`. Only admins
-  can set it; it is intended for self-hosted/OpenAI-compatible endpoints.
-- Built-in tools never make arbitrary network calls in M1; they execute against in-memory mock data.
+- Admin-controllable outbound destinations are the LLM `baseUrl` (`OPENAI_COMPATIBLE` requires one; other
+  providers may override their fixed default) and custom tool `targetUrl`. Only admins can set them.
+- Custom tool targets must use `https://`, must not contain userinfo/fragments, and are checked at save time
+  **and** before each execution to reject DNS names resolving to private, loopback, link-local, multicast or
+  wildcard addresses. `http://localhost` is allowed only when the server enables `auctora.tools.allow-local-http`
+  (`dev` profile / test profile). Requests use 5 s connect / 15 s read timeouts, cap response size at 64 KB,
+  and sanitize error bodies so brokered credentials are never echoed.
+- Built-in demo tools never make arbitrary network calls; they execute against workspace-isolated mock data.
 
-**Residual risk:** an admin can point an `OPENAI_COMPATIBLE` base URL at internal services and observe error
-messages (admin-trusted functionality akin to configuring a webhook). Production deployments should restrict
-egress from the app container at the network layer. Real OAuth connectors with arbitrary URLs are out of M1
-scope.
+**Residual risk:** an admin can still point an `OPENAI_COMPATIBLE` base URL or (in dev) a localhost tool target
+at internal services and observe sanitized error messages (admin-trusted functionality akin to configuring a
+webhook). DNS rebinding between validation and connect is possible; production deployments should restrict
+egress from the app container at the network layer.
 
 ### T11. Denial of service / resource exhaustion
 

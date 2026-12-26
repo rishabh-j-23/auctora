@@ -41,7 +41,7 @@ auctora/
 │       ├── PlaygroundService      scripted scenarios and live BYOK chat, transcripts
 │       ├── DashboardService       overview aggregates
 │       ├── EventBus               in-memory SSE fan-out (publish after commit)
-│       └── SeedService            workspace seeding on signup
+│       └── SeedService            idempotent optional demo template
 ├── frontend/src/     React 19 + TypeScript + Vite + Tailwind v4 + TanStack Query SPA
 e2e/                      Playwright + Docker Compose full-stack suite
 ```
@@ -78,11 +78,11 @@ cross-tenant lookup returns `404`, never a permission error that would leak exis
 
 ### Tenant provisioning
 
-`POST /api/auth/signup` creates the user, a workspace named *Acme Support*, an `OWNER` membership, and seeds:
-
-- the **Support Agent** (with a fresh `agt_…` client id and one-time `auc_sk_…` secret),
-- the four tools and the **Support Safety Policy v1**,
-- a random demo billing credential (`demo_billing_…`), encrypted and mapped to `billing.issue_refund`.
+`POST /api/auth/signup` creates the user, a workspace named *Acme Support* and an `OWNER` membership — **no demo
+resources are seeded**. `POST /api/workspaces/{ws}/demo/reset` (also triggered by scripted Playground scenarios)
+idempotently restores the optional demo template via `SeedService`: Support Agent, four built-in tools,
+**Support Safety Policy v1**, a random demo billing credential (`demo_billing_…`) and sample SaaS records.
+Workspace admins can instead define their own tools (`POST /api/workspaces/{ws}/tools`) targeting HTTPS endpoints.
 
 ---
 
@@ -122,7 +122,7 @@ The OWNER configures the IdP in Settings → OIDC/SSO (`oidc_settings`, `V16`, c
 the master key; no env variables). `OidcClientRegistrationRepository` discovers the provider dynamically
 via `ClientRegistrations.fromIssuerLocation` and Spring Security's OAuth2 Client handles
 `/oauth2/authorization/oidc` → `/login/oauth2/code/oidc` (short HTTP session for state/nonce only).
-`OidcLoginService.complete` maps email/name claims, auto-provisions a seeded workspace on first login
+`OidcLoginService.complete` maps email/name claims, auto-provisions a blank workspace on first login
 (optional), stores a SHA-256-hashed single-use 60-second code in `oidc_login_codes` (`V9`/`V10`), and
 redirects to `/login?oidc=<code>`. The SPA calls `POST /api/auth/oidc/exchange` to obtain the same
 stateless human JWT used by local login; `/api/public/auth-options` gates the SSO button.
@@ -144,7 +144,7 @@ credential.
 
 `POST /gateway/v1/delegate` (agent token required) mints a child token for another ACTIVE agent in the same
 workspace, recording `parent_jti`, `depth`, `family_id` and the root subject user in `issued_tokens`. Depth is
-capped by `AUCTORA_DELEGATION_MAX_DEPTH` (default 3), child expiry cannot exceed the parent's, DPoP key binding
+capped by the OWNER-configured `delegationMaxDepth` (default 3), child expiry cannot exceed the parent's, DPoP key binding
 is inherited when enabled, and `verifyDelegationChain` walks ancestors on every `verifyAgentToken` call.
 `POST /gateway/v1/tokens/revoke` revokes a delegated token and all descendants; `AgentService.disable` calls the
 same `revokeTree` for every token of the disabled agent, cascading revocation through nested delegation chains.
@@ -153,7 +153,7 @@ same `revokeTree` for every token of the disabled agent, cascading revocation th
 Public API endpoints skip bearer extraction (`publicEndpointAwareBearerTokenResolver`), so a stale or
 malformed `Authorization` header never turns login, signup or agent token exchange into a `401`.
 
-When `AUCTORA_DPOP_ENABLED=true`, `DpopService` verifies ES256 (P-256) RFC 9449-style `DPoP` proofs at
+When the OWNER enables `dpopEnabled` in Settings → Instance, `DpopService` verifies ES256 (P-256) RFC 9449-style `DPoP` proofs at
 token exchange and `DpopVerificationFilter` (installed after the gateway bearer filter) checks them on every
 `/gateway/**` call against the token's `dpop_jkt` thumbprint, `htm`, `htu`, `ath`, `iat` and single-use `jti`.
 The claim is named `dpop_jkt` rather than RFC 9449's `cnf.jkt` because Spring Security 6.5.1's
@@ -180,7 +180,7 @@ the validator/decoder message for an expired token to distinguish `token_expired
 1. Admin reveals a one-time `clientSecret` on creation or **Rotate secret**.
 2. Agent exchanges `{clientId, clientSecret, intent}` at `POST /api/v1/tokens`.
 3. Auctora verifies the SHA-256 of the secret in constant time, stores the intent, creates a token family and an
-   `issued_tokens` row, and signs an HS256 JWT (`typ=agent`, default TTL `AUCTORA_TOKEN_TTL=900s`) carrying
+   `issued_tokens` row, and signs an HS256 JWT (`typ=agent`, default TTL `tokenTtlSeconds=900s`) carrying
    workspace, agent, subject user, `jti`, family id, intent id and intent text.
 4. Gateway calls (`/gateway/v1/actions`, `/gateway/mcp`, `/gateway/v1/approvals/{id}`) require this agent token.
    The `/gateway/**` resource-server chain validates the JWT and rejects human tokens; the controller/service
@@ -216,7 +216,7 @@ evaluates it on every gateway call alongside the enforced policy, appending `pol
 | 3. Limits | `maxActionsPerDay` and `maxDailyAmount` checked against per-agent daily counters | `DENY` (403) with `limit_exceeded` message |
 | 4. Intent Guard | Only when `policy.requireIntentCheck` **and** tool is `WRITE`; uses LLM if workspace has a key and not scripted, otherwise heuristic | `ALIGNED` → execute; `ESCALATE` → 202 approval created; never grants authority |
 | 5. Credential broker | If the tool has a bound credential, decrypt it in memory at egress and log `credential.used` with metadata only | Execution continues; plaintext exists only in the tool call frame |
-| 6. Execute | `ToolService` dispatches to the mock SaaS executor | Success → usage recorded, `action.executed`; tool error → `action.failed` and error response |
+| 6. Execute | `ToolService` dispatches to the mock SaaS executor (built-ins) or the configured HTTPS endpoint (custom tools) | Success → usage recorded, `action.executed`; tool error → `action.failed` and error response |
 | 7. Audit | Every step above appended to the workspace hash chain | `receiptId` on the response is the `action.executed`/`action.denied` audit event id |
 
 **HTTP semantics for `POST /gateway/v1/actions`:**
@@ -245,7 +245,7 @@ token is rejected. `GET /gateway/mcp` is public and answers `405` with `Allow: P
 
 An approval request is created whenever the policy returns `ASK` or the Intent Guard returns `ESCALATE`. It
 snapshots: agent, requesting user, tool id + name, exact arguments, active policy id/version, intent id/text,
-Intent Guard verdict, a one-time token `jti`, the token family, an expiry (`AUCTORA_APPROVAL_TTL`, default
+Intent Guard verdict, a one-time token `jti`, the token family, an expiry (OWNER-configured `approvalTtlSeconds`, default
 300 s), and an **action hash** (`CanonicalJson.actionHash(workspaceId, agentId, toolId, toolName, args,
 policyId, policyVersion, tokenJti)`). The action hash is re-derived before execution; a mismatch aborts with
 `409 approval_tampered`.
@@ -320,7 +320,7 @@ approval and resumes the scripted transcript in one call, with the same admin ch
   streams `application/x-ndjson` in append order (one line per event, `Content-Disposition: attachment`).
 - `GET …/audit/{eventId}` returns one event, tenant-scoped.
 - `GET ./audit/anchor` returns an HMAC-SHA256-signed `{workspaceId, sequence, headHash, signedAt, algorithm, signature}` snapshot (only when `./audit/verify` passes); `POST ./audit/anchor/verify` checks the signature and whether the anchor still matches the current head.
-- `AuditExportService` optionally pushes signed NDJSON batches to `AUCTORA_AUDIT_EXPORT_URL` (`X-Auctora-Signature: sha256=<HMAC>`, `X-Auctora-Sequence-Range`, `X-Auctora-Timestamp`) on a schedule.
+- `AuditExportService` optionally pushes signed NDJSON batches to the OWNER-configured `auditExportUrl` (`X-Auctora-Signature: sha256=<HMAC>`, `X-Auctora-Sequence-Range`, `X-Auctora-Timestamp`) on a schedule.
 
 Audit event types emitted today: `action.requested`, `policy.decided`, `intent.evaluated`, `approval.requested`,
 `approval.decided` (payload `decision` is one of `APPROVED`, `DENIED`, `EXPIRED`, `CANCELLED`),
@@ -459,10 +459,11 @@ optional and used only with the `dev` profile.
 
 - **Dashboard-managed config (`InstanceSettingsService`, M3.6):** `GET/PUT /api/settings` (global admin gate via
   `AccessService.requireInstanceAdmin`) stores user-appropriate runtime settings in the singleton
-  `instance_settings` table (`V8__instance_settings.sql`). Environment variables seed initial defaults; saved
-  overrides are cached and read by `TokenService`, `ActionService`, `HardeningFilter`, `DpopService` and
+  `instance_settings` table (`V8__instance_settings.sql`). Static defaults in `application.yml` seed the singleton;
+  saved overrides are cached and read by `TokenService`, `ActionService`, `HardeningFilter`, `DpopService` and
   `AuditExportService` immediately. Export secrets are write-only (only a configured boolean is returned).
-  Deployment secrets, Spring profile, CORS origins, `trustProxyHeaders` and `rlsEnabled` stay env-only.
+  No environment variables configure these settings; only deployment secrets, Spring profile, HTTP port,
+  CORS origins, `trustProxyHeaders`, `rlsEnabled` and rate limits stay env-only.
 
 - **Local dev / single jar:** `mvn spring-boot:run` or `mvn package && java -jar target/auctora-0.1.0-SNAPSHOT.jar`.
   Maven's `maven-resources-plugin` copies `../frontend/dist` into `target/classes/static`; if the frontend is
@@ -470,7 +471,7 @@ optional and used only with the `dev` profile.
 - **Profiles:** `application.yml` sets `spring.profiles.default: dev`, so no `SPRING_PROFILES_ACTIVE` means
   **`dev`**: PostgreSQL at `jdbc:postgresql://localhost:5432/auctora` (user/password `auctora` hardcoded for local dev, meant to be
   started with `docker compose -f docker-compose.dev.yml up -d`; override via `SPRING_DATASOURCE_*`), both
-  Flyway locations (`common` + `postgresql`), mandatory operator secrets, and CORS allowing `AUCTORA_FRONTEND_ORIGIN`
+  Flyway locations (`common` + `postgresql`), local-only dev secrets hardcoded in `application-dev.yml`, and CORS allowing `AUCTORA_FRONTEND_ORIGIN`
   (default `http://localhost:5173`) plus `http://localhost:5173` and `http://127.0.0.1:5173`. **`prod`**
   (`application-prod.yml`) also uses PostgreSQL (`SPRING_DATASOURCE_URL`, same defaults for URL/user, empty
   default password), adds the `postgresql` Flyway location, disables the extra dev CORS origins (same-origin

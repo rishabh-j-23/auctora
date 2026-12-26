@@ -39,7 +39,7 @@ const anchor = await human.auditAnchor(ws)
 console.log(anchor.signature, (await human.verifyAudit(ws)).valid)
 ```
 
-For `AUCTORA_DPOP_ENABLED=true` deployments, pass `makeDpopProof(method, htu, accessToken)` returning an
+For deployments with DPoP enabled in Settings → Instance, pass `makeDpopProof(method, htu, accessToken)` returning an
 ES256 RFC 9449-style `dpop+jwt` proof (with `htm`, `htu`, `ath`, `iat`, `jti`); the client attaches it as
 the `DPoP` header on token exchange and gateway calls. API failures throw `AuctoraError` with `status`,
 `code` and `message`.

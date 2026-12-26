@@ -42,6 +42,9 @@ class DemoDataDeletionIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String human = mapper.readTree(signup).get("token").asText();
         String ws = mapper.readTree(signup).get("activeWorkspaceId").asText();
+        mockMvc.perform(post("/api/workspaces/" + ws + "/demo/reset")
+                        .header("Authorization", "Bearer " + human))
+                .andReturn();
         String agentId = json(mockMvc.perform(get("/api/workspaces/" + ws + "/agents")
                 .header("Authorization", "Bearer " + human)).andReturn()).get(0).get("id").asText();
         JsonNode rotated = json(mockMvc.perform(

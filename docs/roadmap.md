@@ -36,13 +36,13 @@ and documentation updates.
 - `GET /api/workspaces/{ws}/audit/anchor` returns an HMAC-SHA256-signed head-hash snapshot
   (`sequence`, `headHash`, `signedAt`, `signature`); `POST .../anchor/verify` checks both signature and
   whether the anchor still matches the current chain head, detecting truncation or recomputation.
-- Optional scheduled signed NDJSON webhook push (`AUCTORA_AUDIT_EXPORT_URL`, HTTPS required outside
+- Optional scheduled signed NDJSON webhook push (`auditExportUrl` in Settings → Instance, HTTPS required outside
   loopback) with `X-Auctora-Signature`, sequence range headers, batching and cursor retry on failure.
 - Exporter cursors are in-memory (single JVM); restarting replays from sequence 1 so an idempotent offsite
   sink can reconstruct the full trail.
 
 ### M2.4 — Sender-constrained agent tokens (DPoP) ✅ done
-- `AUCTORA_DPOP_ENABLED=true` requires an RFC 9449-style ES256 (P-256) `DPoP` proof on
+- `dpopEnabled=true` in Settings → Instance requires an RFC 9449-style ES256 (P-256) `DPoP` proof on
   `POST /api/v1/tokens` and on every `/gateway/**` call; the JWK thumbprint is bound into the agent
   token's `dpop_jkt` claim and checked alongside `htm`, `htu`, `ath`, `iat` and single-use `jti`.
 - Named `dpop_jkt` instead of RFC 9449's `cnf.jkt` because Spring Security 6.5.1's
@@ -62,7 +62,7 @@ and documentation updates.
 
 ### M3.1 — Sub-agent delegation and cascade revocation ✅ done
 - `POST /gateway/v1/delegate` mints a scoped child token for another agent in the same workspace, inheriting
-  the token family and subject user while recording `parent_jti` and `depth` (max `AUCTORA_DELEGATION_MAX_DEPTH`,
+  the token family and subject user while recording `parent_jti` and `depth` (max OWNER-configured `delegationMaxDepth`,
   default 3); a child token can never outlive its parent, and DPoP key binding is inherited when enabled.
 - `POST /gateway/v1/tokens/revoke` revokes a delegated token and its entire subtree; disabling an agent cascades
   revocation through all token families it owns. Every gateway call validates the ancestor chain and emits
@@ -102,17 +102,17 @@ and documentation updates.
 
 ### M3.6 — Dashboard-managed configuration ✅ done
 - `GET/PUT /api/settings` (global admin gate) persists user-appropriate runtime configuration in
-  `instance_settings` (`V8__instance_settings.sql`); environment variables supply initial defaults and a
+  `instance_settings` (`V8__instance_settings.sql`); static defaults in `application.yml` seed the singleton and a
   saved dashboard override takes precedence immediately without a restart.
-- Exposed in Settings: agent/approval TTLs, delegation max depth, DPoP toggle, rate limits, max body size,
+- Exposed in Settings: agent/approval TTLs, delegation max depth, DPoP toggle, max body size,
   audit-export endpoint/secret (write-only)/interval/batch size. Deployment secrets, Spring profile,
   CORS origins and RLS stay environment-only.
 - Settings page also manages OAuth connectors (`/api/oauth/providers`, connect/disconnect); Policy page
   exposes Policy Copilot and shadow mode; typed methods added to `@auctora/sdk` (dogfooded by the UI).
 
 ### M3.7 — OIDC/SSO for human login ✅ done
-- Opt-in BYO OIDC provider via issuer discovery (`AUCTORA_OIDC_ENABLED`, `AUCTORA_OIDC_ISSUER_URI`,
-  `AUCTORA_OIDC_CLIENT_ID` / `_CLIENT_SECRET`, optional claim mapping and auto-provisioning).
+- Opt-in BYO OIDC provider via issuer discovery (superseded by M4.5: OWNER-managed IdP via
+  `/api/oidc/settings`, no `AUCTORA_OIDC_*` env vars).
 - Spring Security OAuth2 Client authorization-code flow redirects back with a one-time, SHA-256-hashed,
   60-second code (`V9__oidc_login_codes.sql` + `V10__oidc_no_rls.sql`); the SPA exchanges it via
   `POST /api/auth/oidc/exchange` for Auctora's stateless human JWT. First-time SSO users get a seeded
@@ -149,11 +149,10 @@ and documentation updates.
 - Settings → Team & access UI, typed TS/Python SDK methods, JUnit + Playwright coverage.
 
 ### M4.2a — Remove baked-in secrets and provider presets ✅ done
-- No default/development JWT or master secrets in any profile: `StartupChecks` fails fast in dev and prod.
-  `docker-compose.dev.yml` requires `AUCTORA_DEV_DB_PASSWORD`; `application-dev.yml` requires
-  `SPRING_DATASOURCE_PASSWORD`.
-- No bundled OAuth provider presets (GitHub/Google URLs/scopes removed): any provider is registered by
-  operators via `AUCTORA_OAUTH_<NAME>_*` variables.
+- Initially removed all default secrets from every profile; later relaxed for zero-setup `dev` only
+  (`application-dev.yml` carries local-only JWT/master/DB defaults; `prod` still requires operator secrets).
+- No bundled OAuth provider presets (GitHub/Google URLs/scopes removed): initially registered by operators via
+  `AUCTORA_OAUTH_<NAME>_*` variables (superseded by M4.3 OWNER-managed providers).
 
 ### M4.5 — OWNER-managed OIDC/SSO IdP ✅ done
 - Removed all `AUCTORA_OIDC_*` env configuration. IdP settings (enabled, issuer, client ID, encrypted client
@@ -173,11 +172,19 @@ and documentation updates.
   in `oauth_providers` (`V15`) / `instance_settings` and managed by the OWNER in Settings → OAuth connectors.
 - No bundled provider presets; non-OWNERs get 403 on provider configuration.
 
-### M4.2b — Blank-slate workspaces and user-defined tools (next)
-Signup currently seeds a demo workspace (agent, 4 built-in tools, demo credential, default policy, sample
-SaaS data), and tool creation is not exposed as an API. Making every workspace configuration user-supplied
-requires a user-defined tool registry with an execution target (e.g. HTTP/webhook connector) plus migrating
-test fixtures to explicit setup.
+### M4.2b — Blank-slate workspaces and user-defined tools ✅ done
+- Signup creates an empty workspace: no demo agent, tools, credential, policy or SaaS records.
+  `POST /api/workspaces/{ws}/demo/reset` idempotently restores the optional demo template (also triggered by
+  scripted Playground scenarios); `DELETE /api/workspaces/{ws}/demo` removes demo records/credential.
+  Java and Playwright fixtures now seed explicitly.
+- Admin-only `POST/PUT/DELETE /api/workspaces/{ws}/tools` plus a **New tool** form in Tools page: custom
+  tools declare name, category, risk, JSON input schema and an HTTPS execution endpoint (method GET/POST/PUT/
+  PATCH/DELETE), with optional brokered credential injection. `ToolService.execute` calls the endpoint through
+  the existing gateway policy/approval/Intent Guard/audit pipeline, with SSRF/private-address checks and
+  `http://localhost` allowed only in `dev`.
+- Removed all OWNER-setting env placeholders (`AUCTORA_TOKEN_TTL`, `AUCTORA_APPROVAL_TTL`,
+  `AUCTORA_DPOP_ENABLED`, `AUCTORA_DELEGATION_MAX_DEPTH`, `AUCTORA_MAX_BODY_BYTES`, `AUCTORA_AUDIT_EXPORT_*`)
+  from `application.yml` and `docker-compose.yml`; those settings are now static defaults overridden in the dashboard.
 
 ### Deferred (not scheduled)
 Multi-region deployments and operational/compliance programs (SOC 2, ISO 27001) are intentionally

@@ -41,6 +41,9 @@ class PolicyCopilotIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String token = mapper.readTree(signup).get("token").asText();
         String ws = mapper.readTree(signup).get("activeWorkspaceId").asText();
+        mockMvc.perform(post("/api/workspaces/" + ws + "/demo/reset")
+                        .header("Authorization", "Bearer " + token))
+                .andReturn();
 
         String auditBefore = mockMvc.perform(get("/api/workspaces/" + ws + "/audit?limit=300")
                         .header("Authorization", "Bearer " + token))

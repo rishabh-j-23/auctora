@@ -18,18 +18,16 @@ public class AuthService {
     private final JdbcClient jdbc;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final SeedService seedService;
     private final AuditService audit;
     private final TeamService teamService;
     private final TransactionTemplate bootstrapTransactions;
 
     public AuthService(@Qualifier("bootstrapJdbcClient") JdbcClient jdbc, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, SeedService seedService, AuditService audit, TeamService teamService,
+                       JwtService jwtService, AuditService audit, TeamService teamService,
                        @Qualifier("bootstrapTransactionManager") PlatformTransactionManager bootstrapManager) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.seedService = seedService;
         this.audit = audit;
         this.teamService = teamService;
         this.bootstrapTransactions = new TransactionTemplate(bootstrapManager);
@@ -53,8 +51,8 @@ public class AuthService {
         String slug = "acme-support-" + workspaceId.substring(0, 6);
         String hash = passwordEncoder.encode(password);
 
-        // Bootstrap writes commit before seeding so the RLS-enforced seed transaction can see
-        // the new membership row through a separate pooled connection.
+        // Bootstrap writes commit before team initialization so the RLS-enforced transaction
+        // can see the new membership row through a separate pooled connection.
         final String[] signupRole = new String[]{"ADMIN"};
         bootstrapTransactions.executeWithoutResult(status -> {
             Integer existing = jdbc.sql("SELECT COUNT(*) FROM users WHERE email = :email")
@@ -90,10 +88,7 @@ public class AuthService {
         });
 
         try {
-            TenantContext.runWith(workspaceId, () -> {
-            seedService.seedWorkspace(workspaceId, userId);
-            teamService.initialize(workspaceId, userId);
-        });
+            TenantContext.runWith(workspaceId, () -> teamService.initialize(workspaceId, userId));
         } catch (RuntimeException ex) {
             rollbackBootstrapSignup(userId, workspaceId);
             throw ex;
@@ -133,7 +128,7 @@ public class AuthService {
         return new AuthResult(token, me.user(), me.workspaces(), active);
     }
 
-    /** Provisions a user + seeded workspace for a first-time OIDC/SSO login (unusable local password). */
+    /** Provisions a user + blank workspace for a first-time OIDC/SSO login (unusable local password). */
     public String provisionSsoUser(String name, String email) {
         String normalizedEmail = normalizeEmail(email);
         String rawDisplayName = (name == null || name.isBlank()) ? normalizedEmail.split("@")[0] : name.trim();
@@ -154,10 +149,7 @@ public class AuthService {
                     .param("ws", workspaceId).param("user", userId).param("at", now).update();
         });
         try {
-            TenantContext.runWith(workspaceId, () -> {
-            seedService.seedWorkspace(workspaceId, userId);
-            teamService.initialize(workspaceId, userId);
-        });
+            TenantContext.runWith(workspaceId, () -> teamService.initialize(workspaceId, userId));
         } catch (RuntimeException ex) {
             rollbackBootstrapSignup(userId, workspaceId);
             throw ex;
@@ -202,10 +194,7 @@ public class AuthService {
                     .update();
         });
         try {
-            TenantContext.runWith(workspaceId, () -> {
-            seedService.seedWorkspace(workspaceId, userId);
-            teamService.initialize(workspaceId, userId);
-        });
+            TenantContext.runWith(workspaceId, () -> teamService.initialize(workspaceId, userId));
         } catch (RuntimeException ex) {
             bootstrapTransactions.executeWithoutResult(status -> {
                 jdbc.sql("DELETE FROM memberships WHERE workspace_id = :ws").param("ws", workspaceId).update();

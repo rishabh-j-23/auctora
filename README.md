@@ -45,10 +45,11 @@ heuristics, so they work with zero keys and are fully repeatable:
 After running the prompt-injection scenario, open **Approvals** and approve or deny the $45 refund. Approving
 executes it once and the Playground transcript resumes with the result; denying records why nothing moved.
 
-Demo data (sample SaaS records and the seeded demo credential) lives in PostgreSQL and is **deletable** from
-Settings → Demo data (or `DELETE /api/workspaces/{ws}/demo`); `Reset demo data` or running a scripted scenario
-restores it. The dashboard derives tools, scenarios, OAuth providers, sample dry-run arguments and demo status
-from the API rather than hardcoding demo IDs.
+Workspaces start blank — no demo agent, tools, credential, policy or records are baked into signup. Restore the
+optional demo template from Settings → Demo data (`Reset demo data` / `POST /api/workspaces/{ws}/demo/reset`) or by
+running a scripted scenario. Demo data lives in PostgreSQL and is **deletable** from Settings → Demo data
+(or `DELETE /api/workspaces/{ws}/demo`). The dashboard derives tools, scenarios, OAuth providers, sample dry-run
+arguments and demo status from the API rather than hardcoding demo IDs.
 
 ---
 
@@ -199,9 +200,22 @@ The image defaults to the `dev` profile; add `-e SPRING_PROFILES_ACTIVE=prod` (w
 
 ---
 
-## What gets provisioned on signup
+## Blank-slate workspaces, custom tools and the optional demo template
 
-Every new user gets an isolated workspace, seeded so the product is useful immediately:
+Every new user gets an isolated **empty workspace**: no agent, tools, credentials, policy or demo records.
+Define your own in the dashboard:
+
+- **Tools → New tool** (`POST /api/workspaces/{ws}/tools`, admin only) registers a custom tool with a name,
+  READ/WRITE category, risk level, JSON input schema, HTTP method and HTTPS execution endpoint; an optional
+  credential from the vault is injected server-side as `Authorization: Bearer …`. Args are sent as JSON
+  (or query params for GET/DELETE). Custom tools go through the same policy, approval, Intent Guard, usage-limit
+  and audit pipeline as built-in tools. Endpoints must use HTTPS and must not resolve to private/loopback
+  addresses (`dev` additionally allows `http://localhost` via server config).
+- **Agents**, **Credentials** and **Policy** are configured in their respective dashboard pages.
+
+To try the zero-key demo without configuring anything, restore the optional template via **Settings → Demo data
+→ Reset demo data** (`POST /api/workspaces/{ws}/demo/reset`), or run a scripted Playground scenario (which
+restores it automatically). The template is idempotent and adds:
 
 - **Support Agent** (ACTIVE) with a `clientId` and a one-time secret you can re-issue via **Agents → Rotate secret**.
 - **Four built-in tools**:
@@ -239,7 +253,8 @@ SIGNUP=$(curl -s -X POST "$BASE/api/auth/signup" -H 'Content-Type: application/j
 HUMAN=$(echo "$SIGNUP" | jq -r .token)
 WS=$(echo "$SIGNUP" | jq -r .activeWorkspaceId)
 
-# Fetch the seeded agent, rotate its secret to reveal a fresh one-time secret
+# Restore the demo template (or create your own agent + policy + tools), then rotate the agent secret
+curl -s -X POST "$BASE/api/workspaces/$WS/demo/reset" -H "Authorization: Bearer $HUMAN" > /dev/null
 AGENT_ID=$(curl -s "$BASE/api/workspaces/$WS/agents" -H "Authorization: Bearer $HUMAN" | jq -r '.[0].id')
 ROTATED=$(curl -s -X POST "$BASE/api/workspaces/$WS/agents/$AGENT_ID/rotate-secret" -H "Authorization: Bearer $HUMAN")
 CLIENT_ID=$(echo "$ROTATED" | jq -r .agent.clientId)
@@ -290,7 +305,7 @@ curl -s -X POST "$BASE/api/workspaces/$WS/approvals/<approvalId>/approve" \
 ```
 
 Re-approving returns the original result without executing twice; a conflicting decision returns `409`.
-Approvals expire after `AUCTORA_APPROVAL_TTL` seconds (default 300). See
+Approvals expire after the OWNER-configured `approvalTtlSeconds` (default 300, Settings → Instance). See
 [docs/architecture.md](docs/architecture.md#5-approval-lifecycle) for the full state machine.
 
 ### 3. Speak MCP instead
@@ -392,13 +407,14 @@ not match. Full syntax, precedence and the daily `maxActionsPerDay` / `maxDailyA
   honored only when `AUCTORA_TRUST_PROXY_HEADERS=true` behind a trusted reverse proxy.
 - Workspace secrets are AES-256-GCM encrypted at rest with per-record derived keys
   (`HKDF`-style HMAC-SHA256 derivation from `AUCTORA_MASTER_KEY`).
-- Optional DPoP sender-constraining (`AUCTORA_DPOP_ENABLED=true`): agent token exchange requires an ES256
+- Optional DPoP sender-constraining (OWNER enables `dpopEnabled` in Settings → Instance): agent token exchange requires an ES256
   `DPoP` proof and binds the JWK thumbprint into `dpop_jkt`; every gateway call requires a fresh proof with
   matching `htm`, `htu`, `ath` and key, so a stolen bearer token cannot be replayed from another host.
 - Audit events record metadata (credential id, tool, approval id), never secret values; the JUnit integration
   tests and the Playwright E2E suite assert raw credentials, agent secrets and agent tokens never appear.
-- Startup checks fail fast on missing or weak `AUCTORA_JWT_SECRET` / `AUCTORA_MASTER_KEY` in **every** profile;
-  no default or development secrets are bundled. `prod` also limits CORS to same-origin / one configured origin.
+- Startup checks fail fast on missing or weak `AUCTORA_JWT_SECRET` / `AUCTORA_MASTER_KEY` in `prod`
+  (local-only defaults are bundled in `application-dev.yml` for zero-setup dev). `prod` also limits CORS to
+  same-origin / one configured origin.
 
 Full threat model and known alpha limitations: [docs/threat-model.md](docs/threat-model.md) and
 [SECURITY.md](SECURITY.md).
@@ -407,12 +423,12 @@ Full threat model and known alpha limitations: [docs/threat-model.md](docs/threa
 
 ## Configuration
 
-Most runtime settings below (TTLs, DPoP, body cap, delegation depth, audit export, OAuth callback/providers)
-can be edited from the **Settings** page by the OWNER and are persisted in the database; environment variables
-supply the initial defaults, and a saved dashboard override takes precedence immediately without a restart.
+All runtime settings (TTLs, DPoP, body cap, delegation depth, audit export, OAuth callback/providers, SSO IdP)
+are owned by the OWNER in the **Settings** page and persisted in the database with static defaults in
+`application.yml` — no environment variables configure them, and saved overrides take effect without a restart.
 **Rate limits are always enforced by the server** (`AUCTORA_RATE_LIMIT_*` env only; never user-editable).
-Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, `AUCTORA_TRUST_PROXY_HEADERS`,
-`AUCTORA_RLS_ENABLED`) also remain environment-only.
+Only deployment-level settings remain environment-only: JWT/master/DB secrets, Spring profile, HTTP port,
+CORS origins, `AUCTORA_TRUST_PROXY_HEADERS`, `AUCTORA_RLS_ENABLED` and the rate limits above.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -421,19 +437,11 @@ Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, 
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | dev: `jdbc:postgresql://localhost:5432/auctora` / `auctora` / `auctora`; prod: same URL and user, empty password | JDBC datasource |
 | `AUCTORA_JWT_SECRET` | dev local-only value in `application-dev.yml`; **required** in `prod` | HS256 signing key for human and agent JWTs — ≥ 32 random chars, no default in prod |
 | `AUCTORA_MASTER_KEY` | dev local-only value in `application-dev.yml`; **required** in `prod` | Root for encryption of stored credentials and LLM keys — ≥ 24 random chars, no default in prod |
-| `AUCTORA_TOKEN_TTL` | `900` | Agent access token lifetime (seconds) |
-| `AUCTORA_APPROVAL_TTL` | `300` | Pending approval lifetime (seconds) |
 | `AUCTORA_FRONTEND_ORIGIN` | dev: `http://localhost:5173`; prod: unset (same-origin) | CORS origin; in `prod` the only cross-origin origin allowed (`dev` additionally always allows the two Vite origins) |
 | `AUCTORA_RATE_LIMIT_WINDOW_SECONDS` | `60` | Server-enforced fixed window (always on, OWNER cannot disable or change in the dashboard) |
 | `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `120` / `120` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
-| `AUCTORA_MAX_BODY_BYTES` | `262144` | Maximum JSON/form request body size (bytes); larger requests get `413 payload_too_large` |
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
-| `AUCTORA_DPOP_ENABLED` | `false` | Require ES256 DPoP proofs on agent token exchange and every `/gateway/**` call, binding tokens to `dpop_jkt` |
-| `AUCTORA_DELEGATION_MAX_DEPTH` | `3` | Maximum sub-agent delegation chain depth (root token = depth 1) |
-| `AUCTORA_AUDIT_EXPORT_URL` | unset | Optional HTTPS endpoint for signed NDJSON audit batches (loopback HTTP allowed for local testing) |
-| `AUCTORA_AUDIT_EXPORT_SECRET` | unset | Standalone HMAC secret for webhook signatures; defaults to a master-key-derived key |
-| `AUCTORA_AUDIT_EXPORT_INTERVAL_SECONDS` / `_INITIAL_DELAY_SECONDS` / `_BATCH_SIZE` | `300` / `60` / `500` | Push cadence and maximum events per batch |
 
 Rotating `AUCTORA_MASTER_KEY` invalidates existing stored ciphertexts (credentials and LLM keys must be
 re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.

@@ -44,6 +44,9 @@ test('dashboard exposes instance settings, OAuth connectors, copilot and shadow 
   expect(settings.body.tokenTtlSeconds).toBe(120)
   expect(settings.body.auditExportSecretConfigured).toBe(false)
   await human.put('/api/settings', { tokenTtlSeconds: 900 })
+  const me = await human.get('/api/me')
+  const demo = await human.post(`/api/workspaces/${me.body.workspaces[0].id}/demo/reset`)
+  expect(demo.status, demo.text).toBe(200)
 
   await page.getByRole('link', { name: 'Policy' }).click()
   await expect(page.getByRole('heading', { name: 'Policy Copilot' })).toBeVisible()

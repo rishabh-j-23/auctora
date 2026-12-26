@@ -77,6 +77,8 @@ export interface Tool {
   credentialId: string | null
   enabled: boolean
   builtin: boolean
+  targetUrl: string | null
+  httpMethod: string | null
 }
 
 export interface Credential {

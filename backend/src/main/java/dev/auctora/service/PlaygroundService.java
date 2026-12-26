@@ -41,13 +41,13 @@ public class PlaygroundService {
     private final ApprovalService approvalService;
     private final LlmService llmService;
     private final MockSaasService mockSaas;
-    private final CredentialService credentialService;
     private final AuditService auditService;
+    private final SeedService seedService;
 
     public PlaygroundService(JdbcClient jdbc, ObjectMapper mapper, AgentService agentService, ToolService toolService,
                              TokenService tokenService, ActionService actionService, ApprovalService approvalService,
-                             LlmService llmService, MockSaasService mockSaas, CredentialService credentialService,
-                             AuditService auditService) {
+                             LlmService llmService, MockSaasService mockSaas,
+                             AuditService auditService, SeedService seedService) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.agentService = agentService;
@@ -57,8 +57,8 @@ public class PlaygroundService {
         this.approvalService = approvalService;
         this.llmService = llmService;
         this.mockSaas = mockSaas;
-        this.credentialService = credentialService;
         this.auditService = auditService;
+        this.seedService = seedService;
     }
 
     // ------------------------------------------------------------------ scenarios
@@ -119,7 +119,10 @@ public class PlaygroundService {
                     .param("ws", workspaceId)
                     .query(String.class)
                     .optional()
-                    .orElseThrow(() -> ApiException.badRequest("no_agent", "Create an agent before starting a Playground session."));
+                    .orElseGet(() -> seedService.seedDemo(workspaceId, userId).agentId());
+            if (resolvedAgentId == null) {
+                throw ApiException.badRequest("no_agent", "Create an agent before starting a Playground session.");
+            }
         } else {
             AgentService.AgentView agent = agentService.get(workspaceId, agentId);
             resolvedAgentId = agent.id();
@@ -197,17 +200,12 @@ public class PlaygroundService {
 
     @Transactional
     public Map<String, Object> resetDemoData(String workspaceId, String userId) {
+        seedService.seedDemo(workspaceId, userId);
         mockSaas.reset(workspaceId);
-        if (seededCredentialId(workspaceId) == null) {
-            String credentialId = credentialService.createSeedCredential(workspaceId, "Billing API (demo)",
-                    "API_KEY", CryptoService.randomSecret("demo_billing_", 18));
-            jdbc.sql("UPDATE tools SET credential_id = :cred WHERE workspace_id = :ws AND name = 'billing.issue_refund'")
-                    .param("cred", credentialId).param("ws", workspaceId).update();
-        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("resetBy", userId);
         auditService.log(workspaceId, "demo.reset", payload);
-        return Map.of("ok", true, "message", "Demo orders and tickets were reset to their initial state.");
+        return Map.of("ok", true, "message", "Demo tools, agent, policy and records were restored.");
     }
 
     private String seededCredentialId(String workspaceId) {
@@ -222,7 +220,8 @@ public class PlaygroundService {
         SessionRow row = load(workspaceId, userId, sessionId);
         ScenarioView scenario = scenarios().stream().filter(s -> s.id().equals(scenarioId)).findFirst()
                 .orElseThrow(() -> ApiException.notFound("scenario_not_found", "Unknown demo scenario."));
-        // Scripted scenarios are deterministic and repeatable: each run starts from fresh demo data.
+        // Scripted scenarios are deterministic and repeatable: ensure the demo template and reset records.
+        seedService.seedDemo(workspaceId, userId);
         mockSaas.reset(workspaceId);
         Transcript t = new Transcript();
         t.scenario = scenario.id();

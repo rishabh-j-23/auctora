@@ -54,6 +54,8 @@ class HorizontalScalingIntegrationTest {
         // Two independent MockSaasService instances share PostgreSQL-backed demo state.
         MockSaasService serviceA = new MockSaasService(jdbc, mapper, txManager);
         MockSaasService serviceB = new MockSaasService(jdbc, mapper, txManager);
+        serviceA.reset(wsA);
+        serviceB.reset(wsB);
         Map<String, Object> args = Map.of("_workspace", wsA, "orderId", "1042",
                 "amount", 20, "reason", "scale test");
         String billing = "demo_billing_" + "x".repeat(18);
