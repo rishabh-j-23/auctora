@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -24,9 +27,10 @@ import java.util.Optional;
 
 @Service
 public class LlmService {
-    public static final List<String> PROVIDERS = List.of("OPENAI", "ANTHROPIC", "OPENAI_COMPATIBLE");
+    public static final List<String> PROVIDERS = List.of("OPENAI", "ANTHROPIC", "OPENAI_COMPATIBLE", "OPENCODE_GO");
     private static final String OPENAI_DEFAULT_BASE = "https://api.openai.com/v1";
     private static final String ANTHROPIC_DEFAULT_BASE = "https://api.anthropic.com";
+    private static final String OPENCODE_GO_DEFAULT_BASE = "https://opencode.ai/inference/go/openai/v1";
 
     private final JdbcClient jdbc;
     private final CryptoService crypto;
@@ -95,7 +99,7 @@ public class LlmService {
                              String baseUrl) {
         String prov = provider == null ? "" : provider.trim().toUpperCase();
         if (!PROVIDERS.contains(prov)) {
-            throw ApiException.badRequest("invalid_llm_settings", "Provider must be OPENAI, ANTHROPIC or OPENAI_COMPATIBLE.");
+            throw ApiException.badRequest("invalid_llm_settings", "Provider must be OPENAI, ANTHROPIC, OPENAI_COMPATIBLE or OPENCODE_GO.");
         }
         if (model == null || model.isBlank()) {
             throw ApiException.badRequest("invalid_llm_settings", "Model is required.");
@@ -214,8 +218,9 @@ public class LlmService {
     }
 
     private ChatResult callOpenAiCompatible(ActiveSettings settings, List<ChatMessage> messages, List<ToolSpec> tools) {
+        String defaultBase = "OPENCODE_GO".equals(settings.provider()) ? OPENCODE_GO_DEFAULT_BASE : OPENAI_DEFAULT_BASE;
         String base = settings.baseUrl() != null && !settings.baseUrl().isBlank()
-                ? settings.baseUrl() : OPENAI_DEFAULT_BASE;
+                ? settings.baseUrl() : defaultBase;
         String url = base + (base.endsWith("/chat/completions") ? "" : "/chat/completions");
 
         List<Map<String, Object>> apiMessages = new ArrayList<>();
@@ -283,6 +288,11 @@ public class LlmService {
 
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Authorization", "Bearer " + settings.apiKey());
+        if ("OPENCODE_GO".equals(settings.provider())) {
+            // OpenCode Go requires a stable per-conversation session header. Auctora's key is workspace-scoped,
+            // so derive a stable session id from the workspace id.
+            headers.put("x-opencode-session", opencodeSessionId(settings.workspaceId()));
+        }
         JsonNode json = postJson(url, headers, body);
         JsonNode choice = json.path("choices").path(0).path("message");
         String content = choice.path("content").isTextual() ? choice.path("content").asText() : null;
@@ -424,6 +434,20 @@ public class LlmService {
             }
         }
         return new ChatResult(text.isEmpty() ? null : text.toString(), calls);
+    }
+
+    private static String opencodeSessionId(String workspaceId) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(("auctora:opencode-go:" + workspaceId).getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder("ses_auctora_");
+            for (int i = 0; i < 12; i++) {
+                hex.append(String.format("%02x", digest[i]));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private JsonNode postJson(String url, Map<String, String> headers, Map<String, Object> body) {

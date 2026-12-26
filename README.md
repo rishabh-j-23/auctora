@@ -327,7 +327,9 @@ curl -s -X POST "$BASE/gateway/mcp" \
 - Verdicts are **`ALIGNED`** or **`ESCALATE`**. The guard cannot approve or widen authority; `ESCALATE` behaves
   like ASK and opens an approval request.
 - **With a key:** configure an LLM per workspace in **Settings → LLM** or `PUT /api/workspaces/{ws}/llm` with
-  `{ "provider": "OPENAI" | "ANTHROPIC" | "OPENAI_COMPATIBLE", "model": "...", "apiKey": "...", "baseUrl": "..." }`.
+  `{ "provider": "OPENAI" | "ANTHROPIC" | "OPENAI_COMPATIBLE" | "OPENCODE_GO", "model": "...", "apiKey": "...", "baseUrl": "..." }`.
+  For `OPENCODE_GO`, paste an OpenCode Console key (`oc_sk_…`); `baseUrl` defaults to
+  `https://opencode.ai/inference/go/openai/v1` and Auctora sends a stable `x-opencode-session` header.
   Auctora uses your key (BYOK — there is no shared key) to judge intent. The prompt treats the intent and tool
   arguments as untrusted data inside `<data>` and asks for a strict JSON verdict; low-confidence, misaligned,
   unparseable, or provider-error outcomes all **escalate**.
@@ -534,8 +536,9 @@ revocation, Policy Copilot, shadow mode, OIDC/SSO, SIEM export, DPoP, and client
    reset that mock state per workspace for repeatable demos (the gateway/audit state is real and persists).
 7. The Intent Guard heuristic is regex/shape-based for order and amount references; it is intentionally
    conservative and never grants authority.
-8. Live Playground tool-calling supports OpenAI, Anthropic and OpenAI-compatible chat-completions endpoints;
-   models without tool-calling support are not supported.
+8. Live Playground tool-calling supports OpenAI, Anthropic, OpenCode Go and OpenAI-compatible chat-completions endpoints;
+   models without tool-calling support are not supported. OpenCode Go models that require the Responses or
+   Anthropic Messages API are not supported through the Chat Completions path.
 
 ---
 

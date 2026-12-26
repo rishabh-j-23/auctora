@@ -177,7 +177,7 @@ export interface VerifyResult {
 }
 
 export interface LlmSettings {
-  provider: 'openai' | 'anthropic' | 'openai-compatible' | string
+  provider: 'OPENAI' | 'ANTHROPIC' | 'OPENAI_COMPATIBLE' | 'OPENCODE_GO' | (string & {})
   model: string | null
   baseUrl: string | null
   configured: boolean

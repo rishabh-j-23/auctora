@@ -200,6 +200,39 @@ class WorkspaceConfigIntegrationTest extends ApiTestSupport {
     }
 
     @Test
+    void openCodeGoKeyCanBeConfiguredWithoutCustomBaseUrl() {
+        Tenant tenant = signup();
+        String ws = tenant.workspaceId();
+        String key = "oc_sk_opencode_go_test_0123456789abcdef";
+
+        Res saved = put("/api/workspaces/" + ws + "/llm",
+                map("provider", "OPENCODE_GO", "model", "glm-5.2", "apiKey", key), tenant.token());
+        assertThat(saved.status()).as(saved.raw()).isEqualTo(200);
+        assertThat(saved.text("provider")).isEqualTo("OPENCODE_GO");
+        assertThat(saved.text("model")).isEqualTo("glm-5.2");
+        assertThat(saved.body().path("baseUrl").asText("")).isEmpty();
+        assertThat(saved.body().path("configured").asBoolean()).isTrue();
+        assertThat(saved.text("keyHint")).contains("••••");
+        assertThat(saved.raw()).doesNotContain(key);
+
+        String ciphertext = jdbc.sql("SELECT api_key_ciphertext FROM llm_settings WHERE workspace_id = :ws")
+                .param("ws", ws).query(String.class).single();
+        assertThat(ciphertext).doesNotContain(key).isNotBlank();
+
+        // Optional base URL override is accepted for gateways / legacy aliases.
+        Res overridden = put("/api/workspaces/" + ws + "/llm",
+                map("provider", "OPENCODE_GO", "model", "glm-5.2", "baseUrl", "https://opencode.ai/zen/go/v1"),
+                tenant.token());
+        assertThat(overridden.status()).as(overridden.raw()).isEqualTo(200);
+        assertThat(overridden.text("baseUrl")).isEqualTo("https://opencode.ai/zen/go/v1");
+        assertThat(overridden.body().path("configured").asBoolean()).isTrue();
+
+        assertThat(put("/api/workspaces/" + ws + "/llm",
+                map("provider", "OPENCODE_GO", "model", "glm-5.2", "baseUrl", "ftp://bad"), tenant.token()).status())
+                .isEqualTo(400);
+    }
+
+    @Test
     void agentsCanBeCreatedDisabledAndEnabled() {
         Tenant tenant = signup();
         String ws = tenant.workspaceId();

@@ -35,6 +35,7 @@ interface Notice {
 const PROVIDERS = [
   { value: 'OPENAI', label: 'OpenAI', placeholder: 'gpt-4o-mini' },
   { value: 'ANTHROPIC', label: 'Anthropic', placeholder: 'claude-sonnet-4-5' },
+  { value: 'OPENCODE_GO', label: 'OpenCode Go', placeholder: 'glm-5.2' },
   { value: 'OPENAI_COMPATIBLE', label: 'OpenAI-compatible endpoint', placeholder: 'model id served by your endpoint' },
 ]
 
@@ -219,7 +220,7 @@ function LlmForm({
           provider,
           model: model.trim(),
           apiKey: apiKey.trim() || undefined,
-          baseUrl: provider === 'OPENAI_COMPATIBLE' ? baseUrl.trim() : undefined,
+          baseUrl: provider === 'OPENAI_COMPATIBLE' || provider === 'OPENCODE_GO' ? baseUrl.trim() || undefined : undefined,
         },
       }),
     onMutate: () => {
@@ -312,22 +313,28 @@ function LlmForm({
             spellCheck={false}
           />
         </div>
-        {provider === 'OPENAI_COMPATIBLE' && (
+        {(provider === 'OPENAI_COMPATIBLE' || provider === 'OPENCODE_GO') && (
           <div className="sm:col-span-2">
             <label className="label" htmlFor="llm-base-url">
-              Base URL
+              Base URL{provider === 'OPENCODE_GO' ? ' (optional override)' : ''}
             </label>
             <input
               id="llm-base-url"
               className="input font-mono text-[13px]"
-              placeholder="https://your-proxy.example.com/v1"
+              placeholder={
+                provider === 'OPENCODE_GO'
+                  ? 'https://opencode.ai/inference/go/openai/v1 (default)'
+                  : 'https://your-proxy.example.com/v1'
+              }
               value={baseUrl}
               disabled={!isAdmin || busy}
               onChange={(e) => setBaseUrl(e.target.value)}
               spellCheck={false}
             />
             <p className="mt-1.5 text-[11.5px] text-slate-500">
-              Any server that speaks the OpenAI chat-completions API. Requests go to <code className="font-mono">/chat/completions</code> under this URL.
+              {provider === 'OPENCODE_GO'
+                ? 'OpenCode Go’s OpenAI-compatible chat-completions endpoint. Leave blank to use the default; Auctora sends a stable x-opencode-session header automatically. Models requiring the Responses or Anthropic Messages API are not supported here.'
+                : 'Any server that speaks the OpenAI chat-completions API. Requests go to /chat/completions under this URL.'}
             </p>
           </div>
         )}
@@ -349,7 +356,9 @@ function LlmForm({
                     ? 'sk-…'
                     : provider === 'ANTHROPIC'
                       ? 'sk-ant-…'
-                      : 'Your provider API key'
+                      : provider === 'OPENCODE_GO'
+                        ? 'oc_sk_… (OpenCode Console key)'
+                        : 'Your provider API key'
               }
               value={apiKey}
               disabled={!isAdmin || busy}

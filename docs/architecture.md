@@ -37,7 +37,7 @@ auctora/
 │       ├── MockSaasService        in-memory mock SaaS backends isolated per workspace
 │       ├── AuditService           per-workspace hash chain, verification, JSONL export
 │       ├── UsageService           per-agent daily action/amount counters
-│       ├── LlmService             BYOK provider calls (OpenAI, Anthropic, OpenAI-compatible)
+│       ├── LlmService             BYOK provider calls (OpenAI, Anthropic, OpenCode Go, OpenAI-compatible)
 │       ├── PlaygroundService      scripted scenarios and live BYOK chat, transcripts
 │       ├── DashboardService       overview aggregates
 │       ├── EventBus               in-memory SSE fan-out (publish after commit)

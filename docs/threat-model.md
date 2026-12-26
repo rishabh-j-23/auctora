@@ -151,8 +151,9 @@ least-privilege login role for the runtime datasource is a possible M2 hardening
   cannot change policy or approvals.
 
 **Residual risk:** an LLM judge can be fooled; it is a defence-in-depth signal on top of deterministic policy,
-not the authority. BYOK keys are sent only to the configured provider endpoint (for `OPENAI_COMPATIBLE`, the
-admin-supplied `baseUrl` — an admin can point it at any HTTPS/HTTP endpoint they choose).
+not the authority. BYOK keys are sent only to the configured provider endpoint (`OPENAI`, `ANTHROPIC` and
+`OPENCODE_GO` use fixed defaults unless an admin supplies a `baseUrl`; for `OPENAI_COMPATIBLE` the admin-supplied
+`baseUrl` can point at any HTTPS/HTTP endpoint they choose).
 
 ### T6. Approval bypass, replay, race conditions, or time-of-check/time-of-use drift
 
@@ -227,9 +228,9 @@ app in M1; configure them at the reverse proxy.
 
 **Mitigations**
 
-- The only admin-controllable outbound destination is the `OPENAI_COMPATIBLE` `baseUrl`, which must start
-  with `http://` or `https://`. Only admins can set it; it is intended for self-hosted/OpenAI-compatible
-  endpoints.
+- The only admin-controllable outbound destination is the LLM `baseUrl` (`OPENAI_COMPATIBLE` requires one;
+  other providers may override their fixed default), which must start with `http://` or `https://`. Only admins
+  can set it; it is intended for self-hosted/OpenAI-compatible endpoints.
 - Built-in tools never make arbitrary network calls in M1; they execute against in-memory mock data.
 
 **Residual risk:** an admin can point an `OPENAI_COMPATIBLE` base URL at internal services and observe error
