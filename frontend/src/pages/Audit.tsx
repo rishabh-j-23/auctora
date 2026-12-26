@@ -189,7 +189,7 @@ export default function AuditPage() {
                     onClick={() => setExpanded(open ? null : e.id)}
                     className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.025] sm:px-5"
                   >
-                    <span className="w-11 shrink-0 font-mono text-[11px] text-slate-600">#{e.seq}</span>
+                    <span className="w-11 shrink-0 font-mono text-[11px] text-slate-500">#{e.seq}</span>
                     <span className={`h-2 w-2 shrink-0 rounded-full ${dotByTone[meta.tone]}`} />
                     <Badge tone={meta.tone} className="w-[164px] shrink-0 justify-center">
                       {meta.label}
@@ -204,7 +204,7 @@ export default function AuditPage() {
                     {open ? (
                       <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                     ) : (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                     )}
                   </button>
                   {open && (

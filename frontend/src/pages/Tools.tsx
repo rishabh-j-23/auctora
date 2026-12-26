@@ -231,7 +231,7 @@ export default function ToolsPage() {
                   {isOpen && (
                     <div className="mt-2 max-w-2xl space-y-2">
                       {tool.targetUrl && (
-                        <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 font-mono text-[11.5px] text-slate-300">
+                        <div className="min-w-0 break-all rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 font-mono text-[11.5px] text-slate-300">
                           <span className="mr-2 rounded bg-emerald-400/10 px-1.5 py-0.5 text-emerald-300">
                             {tool.httpMethod ?? 'POST'}
                           </span>

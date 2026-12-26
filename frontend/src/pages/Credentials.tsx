@@ -108,7 +108,7 @@ export default function CredentialsPage() {
                       </span>
                       <span>Stored {relativeTime(c.createdAt)}</span>
                       {c.rotatedAt && <span>Rotated {relativeTime(c.rotatedAt)}</span>}
-                      <span className="font-mono text-[11px] text-slate-600">{c.id}</span>
+                      <span className="font-mono text-[11px] text-slate-500">{c.id}</span>
                     </div>
                     <p className="mt-2 text-[12px] leading-relaxed text-slate-500">
                       The plaintext is never returned by any API. It is decrypted only in memory for the moment of an

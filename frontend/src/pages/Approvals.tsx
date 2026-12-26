@@ -179,7 +179,7 @@ export default function ApprovalsPage() {
                       {relativeTime(a.createdAt)}
                     </span>
                     {a.policyVersion != null && <span>Policy v{a.policyVersion}</span>}
-                    <span className="font-mono text-[11px] text-slate-600">{a.id}</span>
+                    <span className="font-mono text-[11px] text-slate-500">{a.id}</span>
                   </div>
                 </div>
                 {pending && (

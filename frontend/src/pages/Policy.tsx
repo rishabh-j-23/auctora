@@ -620,7 +620,7 @@ function RuleCard({
   return (
     <Panel className={`border-l-2 ${accent} p-4`}>
       <div className="flex flex-wrap items-start gap-2.5">
-        <span className="mt-1.5 w-5 shrink-0 font-mono text-[11px] text-slate-600">{String(index + 1).padStart(2, '0')}</span>
+        <span className="mt-1.5 w-5 shrink-0 font-mono text-[11px] text-slate-500">{String(index + 1).padStart(2, '0')}</span>
         <div className="min-w-0 flex-1">
           <input
             className="input font-medium"
@@ -653,7 +653,7 @@ function RuleCard({
             onClick={onRemove}
             title="Remove rule"
             aria-label="Remove rule"
-            className="mt-1.5 cursor-pointer rounded-lg p-1 text-slate-600 transition-colors hover:bg-white/[0.06] hover:text-rose-300"
+            className="mt-1.5 cursor-pointer rounded-lg p-1 text-slate-500 transition-colors hover:bg-white/[0.06] hover:text-rose-300"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>

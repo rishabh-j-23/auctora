@@ -258,7 +258,7 @@ export default function PlaygroundPage() {
                           approval
                         </Badge>
                       ) : (
-                        <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-300" />
+                        <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-slate-300" />
                       )}
                     </div>
                     <p className="mt-1 text-[12px] leading-relaxed text-slate-500">{scenario.description}</p>
@@ -338,7 +338,7 @@ export default function PlaygroundPage() {
                         title="Delete session"
                         aria-label="Delete session"
                         onClick={() => deleteMutation.mutate(s.id)}
-                        className="cursor-pointer rounded p-1 text-slate-600 opacity-0 transition-colors group-hover:opacity-100 hover:bg-white/[0.07] hover:text-rose-300"
+                        className="cursor-pointer rounded p-1 text-slate-500 transition-colors hover:bg-white/[0.07] hover:text-rose-300 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

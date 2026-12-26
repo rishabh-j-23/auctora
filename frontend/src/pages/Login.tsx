@@ -243,7 +243,7 @@ export default function Login() {
 
           {sso?.oidcEnabled && (
             <div className="mt-4">
-              <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-slate-600">
+              <div className="mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-slate-500">
                 <span className="h-px flex-1 bg-white/[0.07]" /> or <span className="h-px flex-1 bg-white/[0.07]" />
               </div>
               <a

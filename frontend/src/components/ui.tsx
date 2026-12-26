@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Check, Copy, Loader2, X } from 'lucide-react'
 import { copyText } from '../lib/api'
@@ -89,6 +89,7 @@ export function Button({
   return (
     <button
       {...rest}
+      aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
     >
@@ -186,7 +187,15 @@ export function Alert({
     violet: 'border-violet-400/25 bg-violet-400/[0.07] text-violet-100',
     zinc: 'border-white/10 bg-white/[0.04] text-slate-200',
   }
-  return <div className={`rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${styles[tone]} ${className}`}>{children}</div>
+  return (
+    <div
+      role={tone === 'rose' ? 'alert' : 'status'}
+      aria-live={tone === 'rose' ? 'assertive' : 'polite'}
+      className={`rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${styles[tone]} ${className}`}
+    >
+      {children}
+    </div>
+  )
 }
 
 export function Toggle({
@@ -286,28 +295,69 @@ export function Modal({
   children: ReactNode
   wide?: boolean
 }) {
+  const titleId = useId()
+  const subtitleId = useId()
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
   useEffect(() => {
     if (!open) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialogRef.current?.focus()
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onCloseRef.current()
+        return
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      )
+      if (focusables.length === 0) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+      previouslyFocused?.focus?.()
+    }
+  }, [open])
 
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => onCloseRef.current()} />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        className={`panel animate-fade-up relative z-10 max-h-[90vh] w-full overflow-y-auto p-5 sm:p-6 ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
+        aria-labelledby={titleId}
+        aria-describedby={subtitle ? subtitleId : undefined}
+        tabIndex={-1}
+        className={`panel animate-fade-up relative z-10 max-h-[90vh] w-full overflow-y-auto p-5 outline-none sm:p-6 ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-white">{title}</h2>
-            {subtitle && <p className="mt-1 text-[13px] leading-relaxed text-slate-400">{subtitle}</p>}
+            <h2 id={titleId} className="text-base font-semibold text-white">{title}</h2>
+            {subtitle && <p id={subtitleId} className="mt-1 text-[13px] leading-relaxed text-slate-400">{subtitle}</p>}
           </div>
           <button
             type="button"

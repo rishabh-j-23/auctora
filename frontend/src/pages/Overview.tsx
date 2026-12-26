@@ -199,7 +199,7 @@ export default function OverviewPage() {
               <div className={`flex h-9 w-9 items-center justify-center rounded-xl ring-1 ring-inset ${s.tint}`}>
                 <s.icon className="h-4.5 w-4.5" strokeWidth={1.9} />
               </div>
-              <ArrowUpRight className="h-4 w-4 text-slate-600 transition-colors group-hover:text-slate-300" />
+              <ArrowUpRight className="h-4 w-4 text-slate-500 transition-colors group-hover:text-slate-300" />
             </div>
             <div className="mt-4 text-[28px] font-semibold leading-none tracking-tight text-white">{s.value}</div>
             <div className="mt-1.5 text-[13px] font-medium text-slate-300">{s.label}</div>
@@ -229,7 +229,7 @@ export default function OverviewPage() {
                 const summary = summarizeEvent(e.payload)
                 return (
                   <li key={e.id} className="flex items-center gap-3 px-5 py-3">
-                    <span className="w-10 shrink-0 font-mono text-[11px] text-slate-600">#{e.seq}</span>
+                    <span className="w-10 shrink-0 font-mono text-[11px] text-slate-500">#{e.seq}</span>
                     <Badge tone={meta.tone} className="w-[164px] shrink-0 justify-center">
                       {meta.label}
                     </Badge>

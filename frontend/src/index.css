@@ -34,6 +34,17 @@
     background: rgba(52, 211, 153, 0.28);
   }
 
+  /* Consistent, high-contrast keyboard focus across all interactive elements. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role='switch']:focus-visible {
+    outline: 2px solid rgba(52, 211, 153, 0.75);
+    outline-offset: 2px;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: #2a3346 transparent;
@@ -82,7 +93,12 @@
   }
 
   .input::placeholder {
-    color: #5c6880;
+    color: #7c8aa3;
+  }
+
+  .input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
   .label {
@@ -146,4 +162,11 @@
 
 .animate-fade-up {
   animation: fade-up 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer,
+  .animate-fade-up {
+    animation: none;
+  }
 }
