@@ -31,6 +31,7 @@ test('dashboard flow: signup, run scenario, approve, verify chain and sign in ag
   await page.getByRole('link', { name: /^Approvals/ }).click()
   await expect(page).toHaveURL('/approvals')
   await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible()
+  await page.getByRole('button', { name: /^Expand / }).first().click()
   await page.getByLabel('Decision note (optional)').fill('Approved from browser E2E')
   await page.getByRole('button', { name: 'Approve & execute' }).click()
 

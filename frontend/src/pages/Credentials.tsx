@@ -30,14 +30,10 @@ export default function CredentialsPage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      api<Credential>(`/api/workspaces/${ws}/credentials`, {
-        body: { name: name.trim(), kind, value },
-      }),
-    onMutate: () => {
-      setFormError(null)
-      setSuccess(null)
-    },
+    mutationFn: () => api<Credential>(`/api/workspaces/${ws}/credentials`, {
+      body: { name: name.trim(), kind, value },
+    }),
+    onMutate: () => { setFormError(null); setSuccess(null) },
     onSuccess: (created) => {
       setName('')
       setValue('')
@@ -61,151 +57,111 @@ export default function CredentialsPage() {
     <div>
       <PageHeader
         title="Credentials"
-        description="Secrets your agents' tools need — billing keys, API tokens, OAuth tokens. Auctora encrypts them at rest with AES-256-GCM and injects them server-side only after the gateway authorizes a call. Agents, models and the audit log never see the plaintext."
+        description="Write-only secrets encrypted at rest with AES-256-GCM and injected server-side only after the gateway authorizes a call."
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div>
-          {actionError && (
-            <div className="mb-4">
-              <Alert tone="rose">{actionError}</Alert>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-4">
+          {actionError && <Alert tone="rose">{actionError}</Alert>}
+          {success && <Alert tone="mint">{success}</Alert>}
+          <Panel>
+            <div className="card-header">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-slate-400" />
+                <h2 className="text-sm font-semibold text-white">Stored credentials</h2>
+                <Badge tone="zinc">{creds.length}</Badge>
+              </div>
             </div>
-          )}
-          {credsQuery.isLoading && (
-            <div className="space-y-3">
-              <Skeleton className="h-24" />
-              <Skeleton className="h-24" />
-            </div>
-          )}
-          {credsQuery.error && <Alert tone="rose">{errorMessage(credsQuery.error)}</Alert>}
-          {!credsQuery.isLoading && creds.length === 0 && (
-            <Panel>
-              <EmptyState
-                icon={<KeyRound className="h-5 w-5" />}
-                title="No credentials stored"
-                description="Add a credential for a tool to use. Tools mapped to a credential cannot have it deleted until they are unmapped."
-              />
-            </Panel>
-          )}
-          <div className="space-y-3">
-            {creds.map((c) => (
-              <Panel key={c.id} className="p-4 sm:p-5">
-                <div className="flex items-start gap-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-400/[0.08] text-violet-300 ring-1 ring-inset ring-violet-400/20">
-                    <KeyRound className="h-4.5 w-4.5" strokeWidth={1.9} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-[14.5px] font-semibold text-white">{c.name}</h3>
-                      <Badge tone="violet">{c.kind}</Badge>
-                      <Badge tone="zinc">
-                        <Lock className="h-3 w-3" /> encrypted
-                      </Badge>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
-                      <span>
-                        Hint: <code className="font-mono text-slate-300">{c.hint}</code>
-                      </span>
-                      <span>Stored {relativeTime(c.createdAt)}</span>
-                      {c.rotatedAt && <span>Rotated {relativeTime(c.rotatedAt)}</span>}
-                      <span className="font-mono text-[11px] text-slate-500">{c.id}</span>
-                    </div>
-                    <p className="mt-2 text-[12px] leading-relaxed text-slate-500">
-                      The plaintext is never returned by any API. It is decrypted only in memory for the moment of an
-                      authorized tool call, and the audit log records only the fact that the credential was used.
-                    </p>
-                  </div>
-                  {isAdmin && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      loading={deleteMutation.isPending && deleteMutation.variables === c.id}
-                      onClick={() => deleteMutation.mutate(c.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete
-                    </Button>
-                  )}
-                </div>
-              </Panel>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <Panel className="p-5">
-            <div className="mb-1 flex items-center gap-2">
-              <Plus className="h-4 w-4 text-emerald-300" />
-              <h2 className="text-sm font-semibold text-white">Add a credential</h2>
-            </div>
-            <p className="mb-4 text-xs leading-relaxed text-slate-500">
-              Write-only. Once stored, only a masked hint is shown.
-            </p>
-            {isAdmin ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (!name.trim() || !value.trim()) return
-                  createMutation.mutate()
-                }}
-                className="space-y-4"
-              >
-                <div>
-                  <label className="label" htmlFor="cred-name">
-                    Name
-                  </label>
-                  <input
-                    id="cred-name"
-                    className="input"
-                    placeholder="e.g. Stripe live key"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    maxLength={100}
-                  />
-                </div>
-                <div>
-                  <label className="label" htmlFor="cred-kind">
-                    Kind
-                  </label>
-                  <select id="cred-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
-                    <option value="API_KEY">API key</option>
-                    <option value="BEARER">Bearer token</option>
-                    <option value="OAUTH2">OAuth 2.0 token</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label" htmlFor="cred-value">
-                    Secret value
-                  </label>
-                  <input
-                    id="cred-value"
-                    className="input font-mono"
-                    type="password"
-                    autoComplete="off"
-                    placeholder="Paste the secret"
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                  />
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
-                    Encrypted before it touches the database. Never logged, never returned.
-                  </p>
-                </div>
-                {formError && <Alert tone="rose">{formError}</Alert>}
-                {success && <Alert tone="mint">{success}</Alert>}
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="w-full"
-                  loading={createMutation.isPending}
-                  disabled={!name.trim() || !value.trim()}
-                >
-                  <Lock className="h-4 w-4" /> Store encrypted credential
-                </Button>
-              </form>
-            ) : (
-              <Alert tone="zinc">Only workspace admins can add or delete credentials.</Alert>
+            {credsQuery.isLoading && <div className="card-body space-y-3"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>}
+            {credsQuery.error && <div className="card-body"><Alert tone="rose">{errorMessage(credsQuery.error)}</Alert></div>}
+            {!credsQuery.isLoading && creds.length === 0 && (
+              <EmptyState icon={<KeyRound className="h-5 w-5" />} title="No credentials stored"
+                description="Add a credential for a tool to use. Credentials mapped to a tool cannot be deleted until unmapped." />
+            )}
+            {creds.length > 0 && (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Kind</th>
+                      <th>Hint</th>
+                      <th>Stored</th>
+                      <th className="actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {creds.map((c) => (
+                      <tr key={c.id}>
+                        <td className="font-medium text-white">{c.name}</td>
+                        <td><Badge tone="violet">{c.kind}</Badge></td>
+                        <td className="font-mono text-[12px] text-slate-300">
+                          <span className="inline-flex items-center gap-1.5"><Lock className="h-3 w-3 text-slate-500" />{c.hint}</span>
+                        </td>
+                        <td className="whitespace-nowrap" title={c.id}>{relativeTime(c.createdAt)}</td>
+                        <td className="actions">
+                          {isAdmin && (
+                            <Button size="sm" variant="danger"
+                              loading={deleteMutation.isPending && deleteMutation.variables === c.id}
+                              onClick={() => deleteMutation.mutate(c.id)}>
+                              <Trash2 className="h-3.5 w-3.5" /> Delete
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Panel>
         </div>
+
+        <Panel>
+          <div className="card-header">
+            <div className="flex items-center gap-2">
+              <Plus className="h-4 w-4 text-emerald-300" />
+              <h2 className="text-sm font-semibold text-white">Add a credential</h2>
+            </div>
+          </div>
+          <form onSubmit={(e) => {
+            e.preventDefault()
+            if (!name.trim() || !value.trim()) return
+            createMutation.mutate()
+          }}>
+            <div className="card-body space-y-4">
+              {formError && <Alert tone="rose">{formError}</Alert>}
+              <div>
+                <label className="label" htmlFor="cred-name">Name</label>
+                <input id="cred-name" className="input" placeholder="e.g. Stripe live key"
+                  value={name} disabled={!isAdmin || createMutation.isPending}
+                  onChange={(e) => setName(e.target.value)} maxLength={100} />
+              </div>
+              <div>
+                <label className="label" htmlFor="cred-kind">Kind</label>
+                <select id="cred-kind" className="input" value={kind} disabled={!isAdmin || createMutation.isPending}
+                  onChange={(e) => setKind(e.target.value)}>
+                  <option value="API_KEY">API key</option>
+                  <option value="BEARER">Bearer token</option>
+                  <option value="OAUTH2">OAuth 2.0 token</option>
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="cred-value">Secret value</label>
+                <input id="cred-value" className="input font-mono" type="password" autoComplete="off"
+                  placeholder="Paste the secret" value={value} disabled={!isAdmin || createMutation.isPending}
+                  onChange={(e) => setValue(e.target.value)} />
+                <p className="mt-1.5 text-[11.5px] text-slate-500">Encrypted before storage; never returned by the API.</p>
+              </div>
+            </div>
+            <div className="card-footer">
+              <Button type="submit" variant="primary" loading={createMutation.isPending}
+                disabled={!isAdmin || !name.trim() || !value.trim()}>
+                <Lock className="h-3.5 w-3.5" /> Store credential
+              </Button>
+            </div>
+          </form>
+        </Panel>
       </div>
     </div>
   )

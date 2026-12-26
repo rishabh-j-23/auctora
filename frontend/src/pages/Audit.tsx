@@ -194,139 +194,105 @@ export default function AuditPage() {
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select
-          className="input w-auto min-w-56"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          aria-label="Filter events by type"
-        >
-          <option value="ALL">All event types ({events.length})</option>
-          {types.map(([type, count]) => (
-            <option key={type} value={type}>
-              {eventMeta(type).label} ({count})
-            </option>
-          ))}
-        </select>
-        <span className="text-xs text-slate-500">
-          Showing {visible.length} of the latest {events.length} events, newest first.
-        </span>
-        <button
-          type="button"
-          onClick={() => void auditQuery.refetch()}
-          className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${auditQuery.isFetching ? 'animate-spin' : ''}`} /> Refresh
-        </button>
-      </div>
-
-      {auditQuery.isLoading && (
-        <div className="space-y-2">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-12" />
-          ))}
+      <Panel>
+        <div className="card-header flex-wrap">
+          <div className="flex flex-wrap items-center gap-3">
+            <select className="input h-9 w-auto min-w-56" value={filter}
+              onChange={(e) => setFilter(e.target.value)} aria-label="Filter events by type">
+              <option value="ALL">All event types ({events.length})</option>
+              {types.map(([type, count]) => (
+                <option key={type} value={type}>{eventMeta(type).label} ({count})</option>
+              ))}
+            </select>
+            <span className="text-xs text-slate-500">Showing {visible.length} of the latest {events.length} events</span>
+          </div>
+          <button type="button" onClick={() => void auditQuery.refetch()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-white/[0.05] hover:text-slate-200">
+            <RefreshCw className={`h-3.5 w-3.5 ${auditQuery.isFetching ? 'animate-spin' : ''}`} /> Refresh
+          </button>
         </div>
-      )}
-      {auditQuery.error && <Alert tone="rose">{errorMessage(auditQuery.error)}</Alert>}
 
-      {!auditQuery.isLoading && !auditQuery.error && visible.length === 0 && (
-        <Panel>
+        {auditQuery.isLoading && <div className="card-body space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10" />)}</div>}
+        {auditQuery.error && <div className="card-body"><Alert tone="rose">{errorMessage(auditQuery.error)}</Alert></div>}
+
+        {!auditQuery.isLoading && !auditQuery.error && visible.length === 0 && (
           <EmptyState
             icon={<ScrollText className="h-5 w-5" />}
             title={events.length === 0 ? 'No audit events yet' : 'No events of this type'}
-            description={
-              events.length === 0
-                ? 'Run a scenario in the Playground or call the gateway — every step will be recorded here.'
-                : 'Choose another event type filter.'
-            }
+            description={events.length === 0
+              ? 'Run a scenario in the Playground or call the gateway — every step will be recorded here.'
+              : 'Choose another event type filter.'}
           />
-        </Panel>
-      )}
+        )}
 
-      {visible.length > 0 && (
-        <Panel className="overflow-hidden">
-          <ul className="divide-y divide-white/[0.055]">
-            {visible.map((e) => {
-              const meta = eventMeta(e.type)
-              const summary = summarizeEvent(e.payload)
-              const open = expanded === e.id
-              return (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(open ? null : e.id)}
-                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.025] sm:px-5"
-                  >
-                    <span className="w-11 shrink-0 font-mono text-[11px] text-slate-500">#{e.seq}</span>
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${dotByTone[meta.tone]}`} />
-                    <Badge tone={meta.tone} className="w-[164px] shrink-0 justify-center">
-                      {meta.label}
-                    </Badge>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-slate-300">{summary || '—'}</span>
-                    <span
-                      className="hidden shrink-0 text-xs text-slate-500 md:inline"
-                      title={absoluteTime(e.occurredAt)}
-                    >
-                      {relativeTime(e.occurredAt)}
-                    </span>
-                    {open ? (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                    )}
-                  </button>
-                  {open && (
-                    <div className="animate-fade-up grid gap-4 border-t border-white/[0.05] bg-black/20 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                      <div>
-                        <div className="label">Payload</div>
-                        <JsonBlock value={e.payload} maxHeight="max-h-80" />
-                      </div>
-                      <div className="space-y-3">
-                        <div>
-                          <div className="label">Event</div>
-                          <div className="space-y-1 text-[12.5px] text-slate-300">
+        {visible.length > 0 && (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr><th className="num">#</th><th>Event</th><th>Summary</th><th className="num">When</th><th /></tr>
+              </thead>
+              <tbody>
+                {visible.map((e) => {
+                  const meta = eventMeta(e.type)
+                  const summary = summarizeEvent(e.payload)
+                  const open = expanded === e.id
+                  return [
+                    <tr key={e.id} className="cursor-pointer" onClick={() => setExpanded(open ? null : e.id)}>
+                      <td className="num font-mono text-[11px] text-slate-500">#{e.seq}</td>
+                      <td>
+                        <span className="inline-flex items-center gap-2">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${dotByTone[meta.tone]}`} />
+                          <Badge tone={meta.tone}>{meta.label}</Badge>
+                        </span>
+                      </td>
+                      <td className="max-w-xl truncate text-[13px] text-slate-300" title={summary}>{summary || '—'}</td>
+                      <td className="num whitespace-nowrap" title={absoluteTime(e.occurredAt)}>{relativeTime(e.occurredAt)}</td>
+                      <td className="actions">
+                        <button type="button" aria-label={`${open ? 'Collapse' : 'Expand'} event ${e.seq}`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:text-white">
+                          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                        </button>
+                      </td>
+                    </tr>,
+                    open ? (
+                      <tr key={`${e.id}-detail`}>
+                        <td colSpan={5} className="bg-white/[0.015]">
+                          <div className="grid gap-4 py-3 pl-9 lg:grid-cols-[minmax(0,1fr)_320px]">
                             <div>
-                              Type: <code className="font-mono text-[11.5px] text-slate-200">{e.type}</code>
+                              <div className="label">Payload</div>
+                              <JsonBlock value={e.payload} maxHeight="max-h-80" />
                             </div>
-                            <div>Occurred: {absoluteTime(e.occurredAt)}</div>
-                            <div>
-                              Sequence: <span className="font-mono">#{e.seq}</span>
-                            </div>
-                            <div>
-                              Event id: <code className="font-mono text-[11px] text-slate-400">{e.id}</code>
-                            </div>
-                          </div>
-                        </div>
-                        {(e.prevHash || e.hash) && (
-                          <div>
-                            <div className="label">Hash chain</div>
-                            <div className="space-y-2">
+                            <div className="space-y-3">
                               <div>
-                                <div className="mb-1 text-[10.5px] uppercase tracking-[0.08em] text-slate-500">
-                                  Previous hash
+                                <div className="label">Event</div>
+                                <div className="space-y-1 text-[12.5px] text-slate-300">
+                                  <div>Type: <code className="font-mono text-[11.5px] text-slate-200">{e.type}</code></div>
+                                  <div>Occurred: {absoluteTime(e.occurredAt)}</div>
+                                  <div>Sequence: <span className="font-mono">#{e.seq}</span></div>
+                                  <div>Event id: <code className="font-mono text-[11px] text-slate-400">{e.id}</code></div>
                                 </div>
-                                <code className="block break-all rounded-lg bg-black/30 px-2.5 py-1.5 font-mono text-[10.5px] leading-relaxed text-slate-400 ring-1 ring-inset ring-white/[0.06]">
-                                  {e.prevHash}
-                                </code>
                               </div>
-                              <div>
-                                <div className="mb-1 text-[10.5px] uppercase tracking-[0.08em] text-slate-500">Hash</div>
-                                <code className="block break-all rounded-lg bg-emerald-400/[0.05] px-2.5 py-1.5 font-mono text-[10.5px] leading-relaxed text-emerald-200/80 ring-1 ring-inset ring-emerald-400/15">
-                                  {e.hash}
-                                </code>
-                              </div>
+                              {(e.prevHash || e.hash) && (
+                                <div>
+                                  <div className="label">Hash chain</div>
+                                  <div className="space-y-2">
+                                    <code className="block break-all rounded-lg bg-black/30 px-2.5 py-1.5 font-mono text-[10.5px] text-slate-400 ring-1 ring-inset ring-white/[0.08]">{e.prevHash}</code>
+                                    <code className="block break-all rounded-lg bg-emerald-400/[0.05] px-2.5 py-1.5 font-mono text-[10.5px] text-emerald-200/80 ring-1 ring-inset ring-emerald-400/15">{e.hash}</code>
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </Panel>
-      )}
+                        </td>
+                      </tr>
+                    ) : null,
+                  ]
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </div>
   )
 }

@@ -197,109 +197,84 @@ export default function AgentsPage() {
         </Panel>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        {agents.map((agent) => {
-          const rotating = rotateMutation.isPending && rotateMutation.variables === agent.id
-          const toggling = toggleMutation.isPending && toggleMutation.variables?.agentId === agent.id
-          return (
-            <Panel key={agent.id} className="p-5">
-              <div className="flex items-start gap-3">
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
-                    agent.status === 'ACTIVE'
-                      ? 'bg-emerald-400/[0.08] text-emerald-300 ring-emerald-400/20'
-                      : 'bg-white/[0.03] text-slate-500 ring-white/10'
-                  }`}
-                >
-                  <Bot className="h-5 w-5" strokeWidth={1.9} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[15px] font-semibold text-white">{agent.name}</h3>
-                    <StatusBadge status={agent.status} />
-                  </div>
-                  <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
-                    {agent.description || 'No description.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-2 rounded-xl border border-white/[0.06] bg-black/20 p-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                    Client ID
-                  </span>
-                  <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-slate-200">{agent.clientId}</code>
-                  <CopyButton text={agent.clientId} variant="ghost" size="sm" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                    Secret
-                  </span>
-                  <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-slate-400">
-                    {agent.secretPrefix}
-                    ••••••••••••••••
-                  </code>
-                  <Badge tone="zinc">hash only</Badge>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                    Created
-                  </span>
-                  <span className="text-[12px] text-slate-400">{relativeTime(agent.createdAt)}</span>
-                </div>
-              </div>
-
-              {isAdmin && (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={rotating}
-                    disabled={rotateMutation.isPending || toggleMutation.isPending}
-                    onClick={() => rotateMutation.mutate(agent.id)}
-                  >
-                    <KeyRound className="h-3.5 w-3.5" /> Rotate secret
-                  </Button>
-                  {agent.status === 'ACTIVE' ? (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      loading={toggling}
-                      disabled={rotateMutation.isPending || toggleMutation.isPending}
-                      onClick={() => toggleMutation.mutate({ agentId: agent.id, enable: false })}
-                    >
-                      <Power className="h-3.5 w-3.5" /> Disable
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="success"
-                      loading={toggling}
-                      disabled={rotateMutation.isPending || toggleMutation.isPending}
-                      onClick={() => toggleMutation.mutate({ agentId: agent.id, enable: true })}
-                    >
-                      <Power className="h-3.5 w-3.5" /> Enable
-                    </Button>
-                  )}
-                  <span className="text-[11.5px] text-slate-500">
-                    Disabling revokes every token this agent holds and cancels its pending approvals.
-                  </span>
-                </div>
-              )}
-            </Panel>
-          )
-        })}
-      </div>
+      {agents.length > 0 && (
+        <Panel>
+          <div className="card-header">
+            <div className="flex items-center gap-2">
+              <Bot className="h-4 w-4 text-slate-400" />
+              <h2 className="text-sm font-semibold text-white">Registered agents</h2>
+              <Badge tone="zinc">{agents.length}</Badge>
+            </div>
+            <span className="text-xs text-slate-500">Secrets are stored as hashes only</span>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Agent</th>
+                  <th>Status</th>
+                  <th>Client ID</th>
+                  <th>Secret</th>
+                  <th>Created</th>
+                  <th className="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agents.map((agent) => {
+                  const rotating = rotateMutation.isPending && rotateMutation.variables === agent.id
+                  const toggling = toggleMutation.isPending && toggleMutation.variables?.agentId === agent.id
+                  return (
+                    <tr key={agent.id} className={agent.status === 'ACTIVE' ? undefined : 'opacity-60'}>
+                      <td>
+                        <div className="font-medium text-white">{agent.name}</div>
+                        <div className="max-w-[200px] truncate text-[11.5px] text-slate-500" title={agent.description ?? undefined}>{agent.description || 'No description'}</div>
+                      </td>
+                      <td><StatusBadge status={agent.status} /></td>
+                      <td>
+                        <span className="inline-flex max-w-[180px] items-center gap-1 font-mono text-[12px] text-slate-300">
+                          <span className="truncate" title={agent.clientId ?? undefined}>{agent.clientId}</span>
+                          <CopyButton text={agent.clientId ?? ''} variant="ghost" size="sm" />
+                        </span>
+                      </td>
+                      <td className="max-w-[120px] truncate font-mono text-[12px] text-slate-500" title="Hash only">{agent.secretPrefix}••••</td>
+                      <td className="whitespace-nowrap">{relativeTime(agent.createdAt)}</td>
+                      <td className="actions">
+                        {isAdmin && (
+                          <div className="inline-flex gap-1.5">
+                            <Button size="sm" variant="secondary" loading={rotating} title="Rotate secret"
+                              disabled={rotateMutation.isPending || toggleMutation.isPending}
+                              onClick={() => rotateMutation.mutate(agent.id)}>
+                              <KeyRound className="h-3.5 w-3.5" /> Rotate
+                            </Button>
+                            <Button size="sm" variant={agent.status === 'ACTIVE' ? 'danger' : 'success'}
+                              loading={toggling}
+                              disabled={rotateMutation.isPending || toggleMutation.isPending}
+                              onClick={() => toggleMutation.mutate({ agentId: agent.id, enable: agent.status !== 'ACTIVE' })}>
+                              <Power className="h-3.5 w-3.5" /> {agent.status === 'ACTIVE' ? 'Disable' : 'Enable'}
+                            </Button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
 
       {/* Connect panel */}
       {agents.length > 0 && (
-        <Panel className="mt-6 p-5">
-          <div className="mb-1 flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-emerald-300" />
-            <h2 className="text-sm font-semibold text-white">Connect an agent</h2>
+        <Panel className="mt-4">
+          <div className="card-header">
+            <div className="flex items-center gap-2">
+              <Terminal className="h-4 w-4 text-emerald-300" />
+              <h2 className="text-sm font-semibold text-white">Connect an agent</h2>
+            </div>
           </div>
-          <p className="mb-4 max-w-3xl text-[13px] leading-relaxed text-slate-400">
+          <div className="card-body">
+            <p className="mb-4 max-w-3xl text-[13px] leading-relaxed text-slate-400">
             External agents use the REST gateway or the MCP endpoint with an agent token minted at{' '}
             <code className="font-mono text-[12px] text-slate-300">POST /api/v1/tokens</code>. For a quick manual test,
             mint a token here bound to a human intent — it expires in 15 minutes by default.
@@ -404,6 +379,7 @@ export default function AgentsPage() {
               </p>
             </div>
           )}
+          </div>
         </Panel>
       )}
 
@@ -593,12 +569,15 @@ function DelegationPanel({ ws, agents, isAdmin }: {
   })
 
   return (
-    <Panel className="mt-4 p-5">
-      <div className="mb-1 flex items-center gap-2">
-        <GitBranch className="h-4 w-4 text-violet-300" />
-        <h2 className="text-sm font-semibold text-white">Sub-agent delegation</h2>
+    <Panel className="mt-4">
+      <div className="card-header">
+        <div className="flex items-center gap-2">
+          <GitBranch className="h-4 w-4 text-violet-300" />
+          <h2 className="text-sm font-semibold text-white">Sub-agent delegation</h2>
+        </div>
       </div>
-      <p className="mb-4 max-w-3xl text-[12.5px] leading-relaxed text-slate-400">
+      <div className="card-body">
+        <p className="mb-4 max-w-3xl text-[12.5px] leading-relaxed text-slate-400">
         Mint a scoped child token for another active agent in this workspace. The child inherits the token family
         and stated intent, cannot outlive the parent, and can be cascade-revoked through the gateway.
       </p>
@@ -654,6 +633,7 @@ function DelegationPanel({ ws, agents, isAdmin }: {
           </div>
         </div>
       )}
+      </div>
     </Panel>
   )
 }

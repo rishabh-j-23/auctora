@@ -29,7 +29,7 @@ test('blank workspace lets an admin define a custom HTTP tool', async ({ page })
 
   await expect(page.getByText('orders.status')).toBeVisible()
   await expect(page.getByText('custom').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Input schema & endpoint' }).click()
+  await page.getByRole('button', { name: 'Expand orders.status' }).click()
   await expect(page.getByText('https://api.example.com/v1/orders/status')).toBeVisible()
 
   await page.getByRole('button', { name: 'Edit orders.status' }).click()

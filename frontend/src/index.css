@@ -3,22 +3,22 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
-  --color-ink-950: #07080b;
-  --color-ink-900: #0b0d12;
-  --color-ink-850: #0f1218;
-  --color-ink-800: #131722;
-  --color-ink-700: #1b2130;
-  --color-ink-600: #283044;
+  --color-ink-950: #090b10;
+  --color-ink-900: #0d1016;
+  --color-ink-850: #10141c;
+  --color-ink-800: #141923;
+  --color-ink-700: #1c2330;
+  --color-ink-600: #2a3344;
   --color-mint-300: #6ee7b7;
   --color-mint-400: #34d399;
   --color-mint-500: #10b981;
-  /* Semantic surface / text / border tokens (Dark OLED palette, 4.5:1+ text contrast). */
-  --color-surface-raised: #151a24;
-  --color-surface-sunken: #07090d;
-  --color-text-primary: #e6e9ef;
-  --color-text-secondary: #94a3b8;
+  /* Semantic surface / text / border tokens (restrained dark Operate palette). */
+  --color-surface-raised: #11151e;
+  --color-surface-sunken: #090b10;
+  --color-text-primary: #e8ecf3;
+  --color-text-secondary: #98a4b8;
   --color-text-muted: #7c8aa3;
-  --color-border-subtle: rgba(148, 163, 184, 0.14);
+  --color-border-subtle: rgba(148, 163, 184, 0.13);
 }
 
 @layer base {
@@ -33,6 +33,8 @@
     background-color: var(--color-ink-950);
     color: var(--color-text-primary);
     font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -69,34 +71,34 @@
 }
 
 @layer components {
+  /* Elevation declared once: flat surface + hairline border, no gradients or wide halos. */
   .panel {
-    background: linear-gradient(180deg, rgba(21, 26, 36, 0.92) 0%, rgba(13, 16, 23, 0.94) 100%);
+    background: var(--color-surface-raised);
     border: 1px solid var(--color-border-subtle);
-    border-radius: 1rem;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.8);
+    border-radius: 0.75rem;
   }
 
   .panel-soft {
-    background: rgba(17, 21, 30, 0.7);
-    border: 1px solid rgba(148, 163, 184, 0.1);
-    border-radius: 0.875rem;
+    background: rgba(17, 21, 30, 0.6);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
   }
 
   .input {
     width: 100%;
     background: color-mix(in srgb, var(--color-surface-sunken) 72%, transparent);
     border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 0.625rem;
-    padding: 0.55rem 0.75rem;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
     color: var(--color-text-primary);
     outline: none;
-    transition: border-color 120ms ease, box-shadow 120ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
 
   .input:focus {
     border-color: rgba(52, 211, 153, 0.6);
-    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.12);
   }
 
   .input::placeholder {
@@ -112,7 +114,7 @@
     display: block;
     font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--color-text-secondary);
     margin-bottom: 0.4rem;
@@ -122,22 +124,87 @@
     font-family: var(--font-mono);
     font-size: 0.78rem;
     line-height: 1.55;
-    background: rgba(4, 6, 10, 0.75);
-    border: 1px solid rgba(148, 163, 184, 0.12);
-    border-radius: 0.625rem;
+    background: rgba(4, 6, 10, 0.65);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.5rem;
     padding: 0.75rem 0.875rem;
     overflow-x: auto;
     white-space: pre;
     color: #c7d2e3;
   }
 
-  .grid-glow {
-    background-image:
-      radial-gradient(ellipse 80% 60% at 50% -10%, rgba(16, 185, 129, 0.13), transparent 60%),
-      radial-gradient(ellipse 50% 40% at 100% 0%, rgba(14, 165, 233, 0.1), transparent 60%),
-      linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
-    background-size: auto, auto, 44px 44px, 44px 44px;
+  /* Card anatomy: header/body/footer with consistent alignment and action placement. */
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .card-body {
+    padding: 1.25rem;
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.875rem 1.25rem;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  /* Dense, scannable data tables with tabular numerals and right-aligned actions. */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.8125rem;
+  }
+
+  .data-table th {
+    padding: 0.625rem 1rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid var(--color-border-subtle);
+    white-space: nowrap;
+  }
+
+  .data-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    vertical-align: middle;
+    color: var(--color-text-secondary);
+  }
+
+  .data-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .data-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+  }
+
+  .data-table .actions {
+    text-align: right;
+    white-space: nowrap;
   }
 
   .shimmer {
@@ -148,23 +215,13 @@
 }
 
 @keyframes shimmer {
-  0% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0 50%;
-  }
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
 }
 
 @keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-fade-up {

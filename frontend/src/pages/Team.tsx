@@ -84,55 +84,65 @@ export default function TeamPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Panel className="p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <Users className="h-4 w-4 text-sky-300" />
-            <h2 className="text-sm font-semibold text-white">Members</h2>
-            {query.data && <Badge tone="zinc">{query.data.members.length}</Badge>}
+        <Panel>
+          <div className="card-header">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-sky-300" />
+              <h2 className="text-sm font-semibold text-white">Members</h2>
+              {query.data && <Badge tone="zinc">{query.data.members.length}</Badge>}
+            </div>
           </div>
-          {query.isLoading && <div className="space-y-3"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
-          {query.error && <Alert tone="rose">{errorMessage(query.error)}</Alert>}
-          <div className="space-y-2">
-            {(query.data?.members ?? []).map((m) => (
-              <div key={m.userId} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-medium text-slate-100">{m.name}</div>
-                  <div className="truncate text-[11.5px] text-slate-500">{m.email} · joined {relativeTime(m.createdAt)}</div>
-                </div>
-                {isAdmin ? (
-                  <select
-                    className="input h-8 w-28 text-xs"
-                    aria-label={`Role for ${m.email}`}
-                    value={m.role}
-                    disabled={changeRole.isPending || remove.isPending}
-                    onChange={(e) => changeRole.mutate({ userId: m.userId, role: e.target.value as Role })}
-                  >
-                    {(['OWNER', 'ADMIN', 'MEMBER'] as Role[]).map((r) => (
-                      <option key={r} value={r}>{r}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <Badge tone={m.role === 'OWNER' ? 'mint' : m.role === 'ADMIN' ? 'sky' : 'zinc'}>{m.role}</Badge>
-                )}
-                {isAdmin && (
-                  <Button size="sm" variant="danger" loading={remove.isPending && remove.variables === m.userId}
-                    onClick={() => remove.mutate(m.userId)} aria-label={`Remove ${m.email}`}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            ))}
+          {query.isLoading && <div className="card-body space-y-3"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>}
+          {query.error && <div className="card-body"><Alert tone="rose">{errorMessage(query.error)}</Alert></div>}
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr><th>Member</th><th>Role</th><th>Joined</th><th className="actions">Actions</th></tr>
+              </thead>
+              <tbody>
+                {(query.data?.members ?? []).map((m) => (
+                  <tr key={m.userId}>
+                    <td>
+                      <div className="font-medium text-white">{m.name}</div>
+                      <div className="text-[11.5px] text-slate-500">{m.email}</div>
+                    </td>
+                    <td>
+                      {isAdmin ? (
+                        <select className="input h-8 w-28 text-xs" aria-label={`Role for ${m.email}`}
+                          value={m.role} disabled={changeRole.isPending || remove.isPending}
+                          onChange={(e) => changeRole.mutate({ userId: m.userId, role: e.target.value as Role })}>
+                          {(['OWNER', 'ADMIN', 'MEMBER'] as Role[]).map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      ) : (
+                        <Badge tone={m.role === 'OWNER' ? 'mint' : m.role === 'ADMIN' ? 'sky' : 'zinc'}>{m.role}</Badge>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap">{relativeTime(m.createdAt)}</td>
+                    <td className="actions">
+                      {isAdmin && (
+                        <Button size="sm" variant="danger" loading={remove.isPending && remove.variables === m.userId}
+                          onClick={() => remove.mutate(m.userId)} aria-label={`Remove ${m.email}`}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Panel>
 
         <div className="space-y-4">
           {isAdmin && (
-            <Panel className="p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-emerald-300" />
-                <h2 className="text-sm font-semibold text-white">Add member</h2>
+            <Panel>
+              <div className="card-header">
+                <div className="flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-emerald-300" />
+                  <h2 className="text-sm font-semibold text-white">Add member</h2>
+                </div>
               </div>
-              <div className="space-y-3">
+              <div className="card-body space-y-3">
                 <div>
                   <label className="label" htmlFor="team-email">Email</label>
                   <input id="team-email" type="email" className="input" placeholder="teammate@company.com"
@@ -156,6 +166,8 @@ export default function TeamPage() {
                     ))}
                   </select>
                 </div>
+              </div>
+              <div className="card-footer">
                 <Button variant="primary" loading={add.isPending} disabled={!email.trim()}
                   onClick={() => add.mutate()}>
                   <KeyRound className="h-4 w-4" /> Add to team
@@ -163,9 +175,9 @@ export default function TeamPage() {
               </div>
             </Panel>
           )}
-          <Panel className="p-5">
-            <h2 className="mb-3 text-sm font-semibold text-white">Roles</h2>
-            <div className="space-y-2.5">
+          <Panel>
+            <div className="card-header"><h2 className="text-sm font-semibold text-white">Roles</h2></div>
+            <div className="card-body space-y-2.5">
               {(['OWNER', 'ADMIN', 'MEMBER'] as Role[]).map((r) => (
                 <div key={r} className="text-[12.5px] leading-relaxed text-slate-400">
                   <Badge tone={r === 'OWNER' ? 'mint' : r === 'ADMIN' ? 'sky' : 'zinc'}>{r}</Badge>

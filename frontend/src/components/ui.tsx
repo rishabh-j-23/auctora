@@ -57,10 +57,8 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 
 type ButtonSize = 'sm' | 'md' | 'lg'
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    'bg-emerald-400 text-emerald-950 hover:bg-emerald-300 shadow-[0_8px_24px_-12px_rgba(52,211,153,0.9)] font-semibold',
-  secondary:
-    'bg-white/[0.06] text-slate-100 hover:bg-white/[0.1] ring-1 ring-inset ring-white/10',
+  primary: 'bg-emerald-400 text-emerald-950 hover:bg-emerald-300 font-semibold',
+  secondary: 'bg-white/[0.04] text-slate-100 hover:bg-white/[0.08] ring-1 ring-inset ring-white/10',
   ghost: 'text-slate-300 hover:bg-white/[0.06] hover:text-white',
   danger: 'bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 ring-1 ring-inset ring-rose-400/25',
   success: 'bg-emerald-400/15 text-emerald-200 hover:bg-emerald-400/25 ring-1 ring-inset ring-emerald-400/30',
@@ -109,12 +107,12 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-5">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold tracking-tight text-white">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">{description}</p>}
+        <h1 className="text-[20px] font-semibold tracking-tight text-white">{title}</h1>
+        {description && <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-slate-400">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 self-center">{actions}</div>}
     </div>
   )
 }

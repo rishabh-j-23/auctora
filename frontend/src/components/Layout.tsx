@@ -343,7 +343,7 @@ export default function Layout() {
   return (
     <div className="flex h-full min-h-screen bg-[#07080b] text-slate-200">
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.07] bg-[#0a0c11]/90 lg:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/[0.08] bg-[#0d1016] lg:flex">
         <div className="flex h-16 items-center gap-2.5 px-5">
           <BrandMark />
           <div className="leading-tight">
@@ -397,7 +397,7 @@ export default function Layout() {
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="flex items-center gap-3 border-b border-white/[0.07] bg-[#0a0c11]/90 px-4 py-3 lg:hidden">
+        <header className="flex items-center gap-3 border-b border-white/[0.08] bg-[#0d1016] px-4 py-3 lg:hidden">
           <BrandMark />
           <span className="text-sm font-semibold text-white">Auctora</span>
           <span className="min-w-0 max-w-[35vw] truncate rounded-lg bg-white/[0.04] px-2 py-1 text-xs text-slate-300">
@@ -425,7 +425,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="grid-glow min-w-0 flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 overflow-y-auto bg-[#090b10]">
           <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <Outlet />
           </div>

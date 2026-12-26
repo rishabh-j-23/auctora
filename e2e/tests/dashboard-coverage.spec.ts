@@ -53,7 +53,7 @@ test('credentials page stores and deletes an encrypted credential', async ({ pag
   await page.getByRole('link', { name: 'Credentials', exact: true }).click()
   await page.locator('#cred-name').fill('Orders API')
   await page.locator('#cred-value').fill('super-secret-credential-value')
-  await page.getByRole('button', { name: 'Store encrypted credential' }).click()
+  await page.getByRole('button', { name: 'Store credential' }).click()
   await expect(page.getByText('Orders API').first()).toBeVisible()
   await expect(page.getByText(/••••/).first()).toBeVisible()
   await page.getByRole('button', { name: 'Delete' }).click()

@@ -106,7 +106,7 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-[12px] leading-relaxed text-slate-500">
+            <div className="mt-4 border-t border-white/[0.08] pt-3 text-[12px] leading-relaxed text-slate-500">
               <span className="font-medium text-slate-300">How your key is handled.</span> It is encrypted with
               AES-256-GCM using a key derived from the server master key and this workspace&apos;s id. The API only ever
               returns a masked hint. It is decrypted in memory for provider calls, and provider error messages are
@@ -377,7 +377,7 @@ function LlmForm({
       {error && <Alert tone="rose">{error}</Alert>}
 
       {isAdmin && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/[0.08] pt-4">
           <Button variant="primary" loading={saveMutation.isPending} disabled={busy} onClick={() => saveMutation.mutate()}>
             <Save className="h-4 w-4" /> {settings.configured ? 'Save changes' : 'Save key'}
           </Button>
@@ -498,7 +498,7 @@ function DemoReset({ ws, isAdmin }: { ws: string; isAdmin: boolean }) {
           <Skeleton className="h-5 w-28" />
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {isAdmin && (
           <Button variant="secondary" size="sm" loading={reset.isPending} onClick={() => reset.mutate()}>
             <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
