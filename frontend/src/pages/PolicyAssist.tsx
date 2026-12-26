@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Sparkles, Trash2 } from 'lucide-react'
-import type { CopilotSuggestion } from '@auctora/sdk'
+import type { CopilotSuggestion, PolicyDraft } from '@auctora/sdk'
 import { client, errorMessage } from '../lib/api'
 import { Alert, Badge, Button, DecisionBadge, Panel, Skeleton } from '../components/ui'
 
 /** Draft-only Policy Copilot: shows validated rules and dry-run effects; never auto-publishes. */
-export function CopilotPanel({ ws, isAdmin }: {
+export function CopilotPanel({ ws, isAdmin, onApply }: {
   ws: string
   isAdmin: boolean
+  onApply?: (draft: PolicyDraft) => void
 }) {
   const [description, setDescription] = useState('')
   const [result, setResult] = useState<CopilotSuggestion | null>(null)
@@ -47,9 +48,26 @@ export function CopilotPanel({ ws, isAdmin }: {
       {error && <div className="mt-3"><Alert tone="rose">{error}</Alert></div>}
       {result && (
         <div className="mt-4 space-y-3 border-t border-white/[0.06] pt-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge tone="zinc">{result.engine}</Badge>
-            <span className="text-[12px] text-slate-400">{result.draft.rules.length} rules drafted</span>
+            <span className="text-[12px] text-slate-400">
+              {result.draft.rules.length} rules drafted · max {result.draft.maxActionsPerDay ?? '—'} actions/day ·
+              ${result.draft.maxDailyAmount ?? '—'}/day
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {result.draft.rules.map((rule, i) => (
+              <div key={rule.id || i} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-2 text-[11.5px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-200">{rule.name}</span>
+                  <DecisionBadge decision={rule.effect} />
+                </div>
+                <div className="mt-1 truncate font-mono text-slate-400">{(rule.tools ?? []).join(', ') || 'any tool'}</div>
+                {(rule.conditions ?? []).length > 0 && (
+                  <div className="mt-1 font-mono text-emerald-300/80">{rule.conditions.join(' && ')}</div>
+                )}
+              </div>
+            ))}
           </div>
           <div className="space-y-1.5">
             {result.dryRun.map((sample, i) => (
@@ -60,16 +78,24 @@ export function CopilotPanel({ ws, isAdmin }: {
             ))}
           </div>
           <p className="text-[11.5px] text-slate-500">{result.notes.join(' ')}</p>
+          {onApply && (
+            <div className="flex justify-end">
+              <Button size="sm" variant="primary" disabled={!isAdmin} onClick={() => onApply(result.draft)}>
+                Apply to editor
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Panel>
   )
 }
 
-/** Observational shadow mode: evaluate a draft alongside the active policy, never enforce it. */
-export function ShadowPanel({ ws, isAdmin }: {
+/** Observational shadow mode: evaluate the editor draft alongside the active policy, never enforce it. */
+export function ShadowPanel({ ws, isAdmin, draft }: {
   ws: string
   isAdmin: boolean
+  draft?: PolicyDraft | null
 }) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
@@ -84,14 +110,14 @@ export function ShadowPanel({ ws, isAdmin }: {
 
   const enable = useMutation({
     mutationFn: () => {
-      const p = activePolicy.data
-      if (!p) throw new Error('Active policy not loaded')
+      const chosen = draft ?? activePolicy.data
+      if (!chosen) throw new Error('Load a policy draft first')
       return client().updateShadow(ws, {
-        name: p.name,
-        requireIntentCheck: p.requireIntentCheck,
-        maxActionsPerDay: p.maxActionsPerDay,
-        maxDailyAmount: p.maxDailyAmount,
-        rules: p.rules,
+        name: chosen.name,
+        requireIntentCheck: chosen.requireIntentCheck,
+        maxActionsPerDay: chosen.maxActionsPerDay,
+        maxDailyAmount: chosen.maxDailyAmount,
+        rules: chosen.rules,
       })
     },
     onMutate: () => setError(null),
@@ -128,12 +154,10 @@ export function ShadowPanel({ ws, isAdmin }: {
           </Button>
         </div>
       )}
-      {!query.isLoading && !query.data && (
-        <Button size="sm" variant="secondary" loading={enable.isPending} disabled={!isAdmin}
-          onClick={() => enable.mutate()}>
-          Shadow current draft
-        </Button>
-      )}
+      <Button size="sm" variant="secondary" loading={enable.isPending} disabled={!isAdmin || (!draft && !activePolicy.data)}
+        onClick={() => enable.mutate()}>
+        {query.data ? 'Update shadow with current draft' : 'Shadow current draft'}
+      </Button>
       {error && <div className="mt-3"><Alert tone="rose">{error}</Alert></div>}
     </Panel>
   )

@@ -201,6 +201,155 @@ export interface PolicyDraft {
   rules: PolicyRule[]
 }
 
+export interface ShadowConfig extends PolicyDraft {
+  createdBy: string
+  createdAt: string
+}
+
+export interface PolicyTestRequest {
+  tool: string
+  args?: Record<string, unknown>
+  agentId?: string
+  name?: string
+  requireIntentCheck?: boolean
+  maxActionsPerDay?: number
+  maxDailyAmount?: number
+  rules?: PolicyRule[]
+}
+
+export interface PolicyTestResult {
+  effect: 'ALLOW' | 'ASK' | 'DENY'
+  ruleId: string | null
+  ruleName: string | null
+  reason: string
+  intentCheckApplies: boolean
+  notes: string[]
+}
+
+export interface ToolView {
+  id: string
+  workspaceId: string
+  name: string
+  title: string
+  description: string
+  category: string
+  riskLevel: string
+  inputSchema: Record<string, unknown> | null
+  credentialId: string | null
+  enabled: boolean
+  builtin: boolean
+  targetUrl: string | null
+  httpMethod: string | null
+}
+
+export interface ToolInput {
+  name: string
+  title?: string
+  description?: string
+  category?: string
+  riskLevel?: string
+  inputSchema?: Record<string, unknown>
+  credentialId?: string | null
+  enabled?: boolean
+  targetUrl?: string
+  httpMethod?: string
+}
+
+export interface CredentialView {
+  id: string
+  name: string
+  kind: string
+  hint: string
+  createdAt: string
+  rotatedAt: string | null
+}
+
+export interface CredentialInput {
+  name: string
+  kind: string
+  value: string
+}
+
+export interface LlmSettingsView {
+  provider: string | null
+  model: string | null
+  baseUrl: string | null
+  configured: boolean
+  keyHint: string | null
+  updatedAt: string | null
+}
+
+export interface SaveLlmSettingsInput {
+  provider: string
+  model: string
+  apiKey?: string
+  baseUrl?: string
+}
+
+export interface WorkspaceMember {
+  id: string
+  email: string
+  name: string
+  role: string
+  createdAt: string
+}
+
+export interface WorkspaceDetail {
+  workspace: WorkspaceView
+  role: string
+  members: WorkspaceMember[]
+}
+
+export interface WorkspaceOverview {
+  agentsTotal: number
+  agentsActive: number
+  pendingApprovals: number
+  toolsEnabled: number
+  auditEvents: number
+  llmConfigured: boolean
+  usage: Record<string, unknown>
+  policy: Record<string, unknown>
+  recentEvents: Array<{
+    id: string
+    seq: number
+    type: string
+    occurredAt: string
+    payload: Record<string, unknown>
+  }>
+  workspace: { id: string; name: string; slug: string; createdAt: string } | null
+  role?: string | null
+}
+
+export interface PlaygroundScenario {
+  id: string
+  title: string
+  description: string
+  prompt: string
+  requiresApproval: boolean
+}
+
+export interface PlaygroundScenarioCatalog {
+  scenarios: PlaygroundScenario[]
+  llmConfigured: boolean
+}
+
+export interface PlaygroundSessionSummary {
+  id: string
+  workspaceId: string
+  agentId: string
+  agentName: string | null
+  title: string
+  status: string
+  pendingApprovalId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PlaygroundSessionView extends PlaygroundSessionSummary {
+  scenario: string | null
+  entries: Array<Record<string, unknown>>
+}
+
 export interface AuditEvent {
   id: string
   seq: number
@@ -351,6 +500,11 @@ export class AuctoraClient {
     return this.request('POST', '/api/auth/login', { body: input, auth: 'none' })
   }
 
+  /** Stateless logout hook; the client should discard its human token. */
+  logout(): Promise<{ ok: boolean }> {
+    return this.request('POST', '/api/auth/logout', { body: {} })
+  }
+
   authOptions(): Promise<AuthOptions> {
     return this.request('GET', '/api/public/auth-options', { auth: 'none' })
   }
@@ -361,6 +515,143 @@ export class AuctoraClient {
 
   me(): Promise<{ user: AuthResult['user']; workspaces: WorkspaceView[] }> {
     return this.request('GET', '/api/me')
+  }
+
+  getWorkspaces(): Promise<WorkspaceView[]> {
+    return this.request('GET', '/api/workspaces')
+  }
+
+  createWorkspace(name: string): Promise<WorkspaceView> {
+    return this.request('POST', '/api/workspaces', { body: { name } })
+  }
+
+  getWorkspace(workspaceId: string): Promise<WorkspaceDetail> {
+    return this.request('GET', `/api/workspaces/${workspaceId}`)
+  }
+
+  renameWorkspace(workspaceId: string, name: string): Promise<{ workspace: WorkspaceView }> {
+    return this.request('PATCH', `/api/workspaces/${workspaceId}`, { body: { name } })
+  }
+
+  getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/members`)
+  }
+
+  getOverview(workspaceId: string): Promise<WorkspaceOverview> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/overview`)
+  }
+
+  // ------------------------------------------------------------------ tools & credentials
+
+  getTools(workspaceId: string): Promise<ToolView[]> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/tools`)
+  }
+
+  createTool(workspaceId: string, input: ToolInput): Promise<ToolView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/tools`, { body: input })
+  }
+
+  updateTool(workspaceId: string, toolId: string, input: ToolInput): Promise<ToolView> {
+    return this.request('PUT', `/api/workspaces/${workspaceId}/tools/${toolId}`, { body: input })
+  }
+
+  deleteTool(workspaceId: string, toolId: string): Promise<{ ok: boolean }> {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/tools/${toolId}`)
+  }
+
+  setToolEnabled(workspaceId: string, toolId: string, enabled: boolean): Promise<ToolView> {
+    return this.request('PATCH', `/api/workspaces/${workspaceId}/tools/${toolId}`, { body: { enabled } })
+  }
+
+  getCredentials(workspaceId: string): Promise<CredentialView[]> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/credentials`)
+  }
+
+  createCredential(workspaceId: string, input: CredentialInput): Promise<CredentialView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/credentials`, { body: input })
+  }
+
+  deleteCredential(workspaceId: string, credentialId: string): Promise<void> {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/credentials/${credentialId}`)
+  }
+
+  // ------------------------------------------------------------------ LLM settings
+
+  getLlmSettings(workspaceId: string): Promise<LlmSettingsView> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/llm`)
+  }
+
+  saveLlmSettings(workspaceId: string, input: SaveLlmSettingsInput): Promise<LlmSettingsView> {
+    return this.request('PUT', `/api/workspaces/${workspaceId}/llm`, { body: input })
+  }
+
+  deleteLlmSettings(workspaceId: string): Promise<{ ok: boolean }> {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/llm`)
+  }
+
+  testLlmSettings(workspaceId: string): Promise<{ ok: boolean; reply: string }> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/llm/test`, { body: {} })
+  }
+
+  // ------------------------------------------------------------------ playground
+
+  getPlaygroundScenarios(workspaceId: string): Promise<PlaygroundScenarioCatalog> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/playground/scenarios`)
+  }
+
+  getPlaygroundSessions(workspaceId: string): Promise<PlaygroundSessionSummary[]> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/playground/sessions`)
+  }
+
+  createPlaygroundSession(
+    workspaceId: string,
+    input: { agentId?: string; title?: string } = {},
+  ): Promise<PlaygroundSessionView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/playground/sessions`, { body: input })
+  }
+
+  getPlaygroundSession(workspaceId: string, sessionId: string): Promise<PlaygroundSessionView> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/playground/sessions/${sessionId}`)
+  }
+
+  deletePlaygroundSession(workspaceId: string, sessionId: string): Promise<void> {
+    return this.request('DELETE', `/api/workspaces/${workspaceId}/playground/sessions/${sessionId}`)
+  }
+
+  runPlaygroundScenario(
+    workspaceId: string,
+    sessionId: string,
+    scenarioId: string,
+  ): Promise<PlaygroundSessionView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/playground/sessions/${sessionId}/scenarios/${scenarioId}`, {
+      body: {},
+    })
+  }
+
+  sendPlaygroundMessage(
+    workspaceId: string,
+    sessionId: string,
+    content: string,
+  ): Promise<PlaygroundSessionView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/playground/sessions/${sessionId}/messages`, {
+      body: { content },
+    })
+  }
+
+  decidePlaygroundSession(
+    workspaceId: string,
+    sessionId: string,
+    input: { approve: boolean; note?: string },
+  ): Promise<PlaygroundSessionView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/playground/sessions/${sessionId}/decision`, {
+      body: input,
+    })
+  }
+
+  resumePlaygroundSession(workspaceId: string, sessionId: string): Promise<PlaygroundSessionView> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/playground/sessions/${sessionId}/resume`, {
+      body: {},
+    })
   }
 
   listAgents(workspaceId: string): Promise<AgentView[]> {
@@ -426,8 +717,18 @@ export class AuctoraClient {
     return this.request('GET', `/api/workspaces/${workspaceId}/policy`)
   }
 
+  /** Full version history of policies for a workspace. */
+  getPolicyVersions(workspaceId: string): Promise<PolicyRow[]> {
+    return this.request('GET', `/api/workspaces/${workspaceId}/policies`)
+  }
+
   updatePolicy(workspaceId: string, draft: PolicyDraft): Promise<PolicyRow> {
     return this.request('PUT', `/api/workspaces/${workspaceId}/policy`, { body: draft })
+  }
+
+  /** Dry-runs a tool call against draft rules or the active policy without executing or auditing. */
+  testPolicy(workspaceId: string, input: PolicyTestRequest): Promise<PolicyTestResult> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/policy/test`, { body: input })
   }
 
   copilot(workspaceId: string, description: string): Promise<CopilotSuggestion> {
@@ -436,11 +737,11 @@ export class AuctoraClient {
     })
   }
 
-  getShadow(workspaceId: string): Promise<PolicyDraft | null> {
+  getShadow(workspaceId: string): Promise<ShadowConfig | null> {
     return this.request('GET', `/api/workspaces/${workspaceId}/policy/shadow`)
   }
 
-  updateShadow(workspaceId: string, draft: PolicyDraft): Promise<PolicyDraft> {
+  updateShadow(workspaceId: string, draft: PolicyDraft): Promise<ShadowConfig> {
     return this.request('PUT', `/api/workspaces/${workspaceId}/policy/shadow`, { body: draft })
   }
 

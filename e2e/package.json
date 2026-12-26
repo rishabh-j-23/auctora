@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "test:api": "playwright test tests/deployment.spec.ts tests/auth-and-tenants.spec.ts tests/playground.spec.ts tests/gateway.spec.ts tests/policy.spec.ts tests/revocation.spec.ts",
-    "test:ui": "playwright test tests/ui.spec.ts",
+    "test:api": "playwright test tests/deployment.spec.ts tests/auth-and-tenants.spec.ts tests/playground.spec.ts tests/gateway.spec.ts tests/policy.spec.ts tests/revocation.spec.ts tests/delegation.spec.ts tests/policy-shadow.spec.ts tests/policy-copilot.spec.ts tests/audit-anchor.spec.ts tests/oidc.spec.ts tests/oauth.spec.ts tests/hardening.spec.ts tests/rls.spec.ts",
+    "test:ui": "playwright test tests/ui.spec.ts tests/custom-tools.spec.ts tests/dashboard-config.spec.ts tests/dashboard-coverage.spec.ts tests/demo-deletion.spec.ts tests/mobile-nav.spec.ts tests/team-rbac.spec.ts",
     "stack:up": "node scripts/stack.mjs up",
     "stack:down": "node scripts/stack.mjs down",
     "report": "playwright show-report"

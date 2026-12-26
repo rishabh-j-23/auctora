@@ -97,6 +97,9 @@ class AuctoraClient:
     def login(self, email: str, password: str) -> dict[str, Any]:
         return self.request("POST", "/api/auth/login", body={"email": email, "password": password}, auth="none")
 
+    def logout(self) -> dict[str, Any]:
+        return self.request("POST", "/api/auth/logout", body={})
+
     def auth_options(self) -> dict[str, Any]:
         return self.request("GET", "/api/public/auth-options", auth="none")
 
@@ -105,6 +108,117 @@ class AuctoraClient:
 
     def me(self) -> dict[str, Any]:
         return self.request("GET", "/api/me")
+
+    def get_workspaces(self) -> list[dict[str, Any]]:
+        return self.request("GET", "/api/workspaces")
+
+    def create_workspace(self, name: str) -> dict[str, Any]:
+        return self.request("POST", "/api/workspaces", body={"name": name})
+
+    def get_workspace(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}")
+
+    def rename_workspace(self, workspace_id: str, name: str) -> dict[str, Any]:
+        return self.request("PATCH", f"/api/workspaces/{workspace_id}", body={"name": name})
+
+    def get_workspace_members(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/members")
+
+    def get_overview(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/overview")
+
+    # ------------------------------------------------------------------ tools & credentials
+
+    def get_tools(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/tools")
+
+    def create_tool(self, workspace_id: str, tool: dict[str, Any]) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/tools", body=tool)
+
+    def update_tool(self, workspace_id: str, tool_id: str, tool: dict[str, Any]) -> dict[str, Any]:
+        return self.request("PUT", f"/api/workspaces/{workspace_id}/tools/{tool_id}", body=tool)
+
+    def delete_tool(self, workspace_id: str, tool_id: str) -> dict[str, Any]:
+        return self.request("DELETE", f"/api/workspaces/{workspace_id}/tools/{tool_id}")
+
+    def set_tool_enabled(self, workspace_id: str, tool_id: str, enabled: bool) -> dict[str, Any]:
+        return self.request("PATCH", f"/api/workspaces/{workspace_id}/tools/{tool_id}", body={"enabled": enabled})
+
+    def get_credentials(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/credentials")
+
+    def create_credential(self, workspace_id: str, *, name: str, kind: str, value: str) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/credentials",
+                            body={"name": name, "kind": kind, "value": value})
+
+    def delete_credential(self, workspace_id: str, credential_id: str) -> None:
+        return self.request("DELETE", f"/api/workspaces/{workspace_id}/credentials/{credential_id}")
+
+    # ------------------------------------------------------------------ LLM settings
+
+    def get_llm_settings(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/llm")
+
+    def save_llm_settings(self, workspace_id: str, *, provider: str | None = None, model: str | None = None,
+                          api_key: str | None = None, base_url: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        for key, value in (("provider", provider), ("model", model),
+                           ("apiKey", api_key), ("baseUrl", base_url)):
+            if value is not None:
+                body[key] = value
+        return self.request("PUT", f"/api/workspaces/{workspace_id}/llm", body=body)
+
+    def delete_llm_settings(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("DELETE", f"/api/workspaces/{workspace_id}/llm")
+
+    def test_llm_settings(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/llm/test", body={})
+
+    # ------------------------------------------------------------------ playground
+
+    def get_playground_scenarios(self, workspace_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/playground/scenarios")
+
+    def get_playground_sessions(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/playground/sessions")
+
+    def create_playground_session(self, workspace_id: str, *, agent_id: str | None = None,
+                                  title: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if agent_id is not None:
+            body["agentId"] = agent_id
+        if title is not None:
+            body["title"] = title
+        return self.request("POST", f"/api/workspaces/{workspace_id}/playground/sessions", body=body)
+
+    def get_playground_session(self, workspace_id: str, session_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/playground/sessions/{session_id}")
+
+    def delete_playground_session(self, workspace_id: str, session_id: str) -> None:
+        return self.request("DELETE", f"/api/workspaces/{workspace_id}/playground/sessions/{session_id}")
+
+    def run_playground_scenario(self, workspace_id: str, session_id: str, scenario_id: str) -> dict[str, Any]:
+        return self.request(
+            "POST",
+            f"/api/workspaces/{workspace_id}/playground/sessions/{session_id}/scenarios/{scenario_id}",
+            body={},
+        )
+
+    def send_playground_message(self, workspace_id: str, session_id: str, content: str) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/playground/sessions/{session_id}/messages",
+                            body={"content": content})
+
+    def decide_playground_session(self, workspace_id: str, session_id: str, *, approve: bool,
+                                  note: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"approve": approve}
+        if note is not None:
+            body["note"] = note
+        return self.request("POST", f"/api/workspaces/{workspace_id}/playground/sessions/{session_id}/decision",
+                            body=body)
+
+    def resume_playground_session(self, workspace_id: str, session_id: str) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/playground/sessions/{session_id}/resume",
+                            body={})
 
     def list_agents(self, workspace_id: str) -> list[dict[str, Any]]:
         return self.request("GET", f"/api/workspaces/{workspace_id}/agents")
@@ -150,8 +264,25 @@ class AuctoraClient:
     def get_policy(self, workspace_id: str) -> dict[str, Any]:
         return self.request("GET", f"/api/workspaces/{workspace_id}/policy")
 
+    def get_policy_versions(self, workspace_id: str) -> list[dict[str, Any]]:
+        return self.request("GET", f"/api/workspaces/{workspace_id}/policies")
+
     def update_policy(self, workspace_id: str, draft: dict[str, Any]) -> dict[str, Any]:
         return self.request("PUT", f"/api/workspaces/{workspace_id}/policy", body=draft)
+
+    def test_policy(self, workspace_id: str, tool: str, *, args: dict[str, Any] | None = None,
+                    agent_id: str | None = None, name: str | None = None,
+                    require_intent_check: bool | None = None, max_actions_per_day: int | None = None,
+                    max_daily_amount: float | None = None,
+                    rules: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"tool": tool}
+        for key, value in (("args", args), ("agentId", agent_id), ("name", name),
+                           ("requireIntentCheck", require_intent_check),
+                           ("maxActionsPerDay", max_actions_per_day),
+                           ("maxDailyAmount", max_daily_amount), ("rules", rules)):
+            if value is not None:
+                body[key] = value
+        return self.request("POST", f"/api/workspaces/{workspace_id}/policy/test", body=body)
 
     def copilot(self, workspace_id: str, description: str) -> dict[str, Any]:
         return self.request("POST", f"/api/workspaces/{workspace_id}/policy/copilot", body={"description": description})

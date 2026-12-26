@@ -4,9 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.ApiException;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 
 /** Resolves OWNER-configured OAuth providers from the database (no bundled presets). */
 @Service
@@ -32,16 +30,7 @@ public class OAuthConnectorRegistry {
         cfg.setTokenUrl(row.tokenUrl());
         cfg.setUserInfoUrl(row.userInfoUrl());
         cfg.setRevokeUrl(row.revokeUrl());
-        cfg.setApiBaseUrl(row.apiBaseUrl());
         return new HttpOAuthConnector(key, cfg, mapper);
-    }
-
-    public Map<String, OAuthConnector> all() {
-        Map<String, OAuthConnector> out = new LinkedHashMap<>();
-        for (var row : configService.all()) {
-            out.put(row.name(), require(row.name()));
-        }
-        return out;
     }
 
     public static String normalize(String provider) {

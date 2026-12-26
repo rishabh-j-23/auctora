@@ -85,10 +85,6 @@ public class CryptoService {
         return constantTimeEquals(sign(context, message), signature);
     }
 
-    public boolean verifySignatureWithSecret(String secret, String message, String signature) {
-        return constantTimeEquals(signWithSecret(secret, message), signature);
-    }
-
     private byte[] deriveSigningKey(String secret, String context) {
         byte[] base = (secret == null || secret.isBlank())
                 ? masterKey

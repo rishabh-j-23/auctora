@@ -38,6 +38,14 @@ class HardeningIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+    @org.junit.jupiter.api.BeforeEach
+    void clearSettingsOverrides() {
+        jdbc.sql("DELETE FROM instance_settings").update();
+    }
+
     private String nextIp() {
         return "198.51.100." + IP_SEQUENCE.getAndIncrement();
     }

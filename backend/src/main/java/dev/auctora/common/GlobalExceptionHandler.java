@@ -1,5 +1,6 @@
 package dev.auctora.common;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +24,13 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
-    public ResponseEntity<Map<String, Object>> handleApi(ApiException ex) {
+    public ResponseEntity<?> handleApi(ApiException ex, HttpServletRequest request, HttpServletResponse response) {
+        // text/event-stream responses cannot serialize a JSON error map; return a plain-text error instead.
+        String accept = request.getHeader("Accept");
+        if (MediaType.TEXT_EVENT_STREAM_VALUE.equals(response.getContentType())
+                || (accept != null && accept.contains(MediaType.TEXT_EVENT_STREAM_VALUE))) {
+            return ResponseEntity.status(ex.getStatus()).contentType(MediaType.TEXT_PLAIN).body(ex.getMessage());
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("error", ex.getCode());
         body.put("message", ex.getMessage());

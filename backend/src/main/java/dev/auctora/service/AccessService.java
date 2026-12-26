@@ -1,7 +1,6 @@
 package dev.auctora.service;
 
 import dev.auctora.common.ApiException;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -10,13 +9,10 @@ import java.util.Optional;
 @Service
 public class AccessService {
     private final JdbcClient jdbc;
-    private final JdbcClient bootstrap;
     private final TeamService teamService;
 
-    public AccessService(JdbcClient jdbc, @Qualifier("bootstrapJdbcClient") JdbcClient bootstrap,
-                         TeamService teamService) {
+    public AccessService(JdbcClient jdbc, TeamService teamService) {
         this.jdbc = jdbc;
-        this.bootstrap = bootstrap;
         this.teamService = teamService;
     }
 

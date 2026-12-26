@@ -28,16 +28,13 @@ import java.util.Map;
 @RequestMapping("/api")
 public class OAuthController {
     private final OAuthBroker broker;
-    private final OAuthConnectorRegistry registry;
     private final OAuthProviderConfigService providerConfig;
     private final AccessService access;
     private final dev.auctora.service.CredentialService credentials;
 
-    public OAuthController(OAuthBroker broker, OAuthConnectorRegistry registry,
-                           OAuthProviderConfigService providerConfig, AccessService access,
-                           dev.auctora.service.CredentialService credentials) {
+    public OAuthController(OAuthBroker broker, OAuthProviderConfigService providerConfig,
+                           AccessService access, dev.auctora.service.CredentialService credentials) {
         this.broker = broker;
-        this.registry = registry;
         this.providerConfig = providerConfig;
         this.access = access;
         this.credentials = credentials;

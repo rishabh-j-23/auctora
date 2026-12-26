@@ -4,7 +4,7 @@
 #
 # Common workflows:
 #   make dev                 # local PostgreSQL + Spring Boot dev server on :8080
-#   make test                # fast checks: 61 JUnit tests + SDKs + frontend lint/build
+#   make test                # fast checks: 66 JUnit tests + SDKs + frontend lint/build
 #   make test-e2e            # full-stack Playwright + Docker Compose suite on :18080
 #   make build               # self-contained jar (API + bundled SPA)
 #   make prod-up             # production compose stack after exporting AUCTORA_* secrets
@@ -42,7 +42,7 @@ help:
 	@echo   dev             Run the Spring Boot dev profile against local PostgreSQL (:8080)
 	@echo Tests
 	@echo   test            Fast checks: JUnit ITs (H2) + frontend lint/build, no Docker
-	@echo   test-backend    Backend integration tests (61 JUnit 5 + MockMvc tests)
+	@echo   test-backend    Backend integration tests (66 JUnit 5 + MockMvc tests)
 	@echo   test-frontend   Frontend lint, type-check and production build
 	@echo   test-sdk        TypeScript SDK build + local HTTP tests
 	@echo   test-python-sdk Python SDK + CLI unit tests

@@ -38,6 +38,11 @@ class InstanceSettingsIntegrationTest {
     @Autowired
     private dev.auctora.config.InstanceSettingsService settings;
 
+    @org.junit.jupiter.api.BeforeEach
+    void clearSettingsOverrides() {
+        jdbc.sql("DELETE FROM instance_settings").update();
+    }
+
     private JsonNode json(MvcResult result) throws Exception {
         return mapper.readTree(result.getResponse().getContentAsString());
     }

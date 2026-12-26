@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   Bot,
+  GitBranch,
   KeyRound,
   Play,
   Plus,
@@ -11,7 +12,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react'
-import { api, errorMessage } from '../lib/api'
+import { api, client, errorMessage } from '../lib/api'
 import { useAuth, useWorkspaceId } from '../lib/auth'
 import { relativeTime } from '../lib/format'
 import type { Agent, AgentCreated } from '../lib/types'
@@ -406,6 +407,8 @@ export default function AgentsPage() {
         </Panel>
       )}
 
+      <DelegationPanel ws={ws} agents={agents} isAdmin={isAdmin} />
+
       {/* Create modal */}
       <Modal
         open={createOpen}
@@ -525,5 +528,132 @@ export default function AgentsPage() {
         </div>
       ) : null}
     </div>
+  )
+}
+
+interface DelegatedTokenView {
+  jti: string
+  parentJti: string
+  depth: number
+  expiresAt: string
+  accessToken: string
+}
+
+function DelegationPanel({ ws, agents, isAdmin }: {
+  ws: string
+  agents: Agent[]
+  isAdmin: boolean
+}) {
+  const queryClient = useQueryClient()
+  const [parentId, setParentId] = useState('')
+  const [childId, setChildId] = useState('')
+  const [intent, setIntent] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [delegated, setDelegated] = useState<DelegatedTokenView | null>(null)
+  const [parentToken, setParentToken] = useState<string>('')
+  const [revoked, setRevoked] = useState<string | null>(null)
+
+  const parent = agents.find((a) => a.id === parentId) ?? agents[0] ?? null
+  const child = agents.find((a) => a.id === childId) ?? agents.find((a) => a.id !== parent?.id) ?? null
+  const active = agents.filter((a) => a.status === 'ACTIVE')
+
+  const delegate = useMutation({
+    mutationFn: async () => {
+      if (!parent || !child || parent.id === child.id) {
+        throw new Error('Choose two distinct active agents (a parent and a child).')
+      }
+      const minted = await api<{ accessToken: string }>(`/api/workspaces/${ws}/agents/${parent.id}/token`, {
+        body: { intent: intent.trim() || 'Delegate a scoped task' },
+      })
+      const result = await client().withAgentToken(minted.accessToken)
+        .delegate({ childAgentId: child.id, intent: intent.trim() || 'Delegate a scoped task' })
+      return { result, parentToken: minted.accessToken }
+    },
+    onMutate: () => { setError(null); setRevoked(null); setDelegated(null) },
+    onSuccess: ({ result, parentToken }) => {
+      setDelegated(result)
+      setParentToken(parentToken)
+      void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
+    },
+    onError: (err) => setError(errorMessage(err)),
+  })
+
+  const revoke = useMutation({
+    mutationFn: () =>
+      client().withAgentToken(parentToken).request<{ revoked: number }>(
+        'POST', '/gateway/v1/tokens/revoke', { body: { jti: delegated?.jti } },
+      ),
+    onMutate: () => setError(null),
+    onSuccess: (out) => {
+      setRevoked(`Revoked ${out.revoked} token(s) in the subtree.`)
+      setDelegated(null)
+      void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
+    },
+    onError: (err) => setError(errorMessage(err)),
+  })
+
+  return (
+    <Panel className="mt-4 p-5">
+      <div className="mb-1 flex items-center gap-2">
+        <GitBranch className="h-4 w-4 text-violet-300" />
+        <h2 className="text-sm font-semibold text-white">Sub-agent delegation</h2>
+      </div>
+      <p className="mb-4 max-w-3xl text-[12.5px] leading-relaxed text-slate-400">
+        Mint a scoped child token for another active agent in this workspace. The child inherits the token family
+        and stated intent, cannot outlive the parent, and can be cascade-revoked through the gateway.
+      </p>
+      {active.length < 2 ? (
+        <Alert tone="zinc">Create at least two active agents to delegate between them.</Alert>
+      ) : (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); delegate.mutate() }}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="delegate-parent">Parent agent</label>
+              <select id="delegate-parent" className="input" value={parent?.id ?? ''}
+                disabled={!isAdmin || delegate.isPending} onChange={(e) => setParentId(e.target.value)}>
+                {active.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="delegate-child">Child agent</label>
+              <select id="delegate-child" className="input" value={child?.id ?? ''}
+                disabled={!isAdmin || delegate.isPending} onChange={(e) => setChildId(e.target.value)}>
+                {active.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="delegate-intent">Stated intent</label>
+              <input id="delegate-intent" className="input" placeholder="Check order 1042 status"
+                value={intent} disabled={!isAdmin || delegate.isPending} onChange={(e) => setIntent(e.target.value)} />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" variant="secondary" size="sm" loading={delegate.isPending}
+              disabled={!isAdmin || !parent || !child || parent.id === child.id}>
+              <GitBranch className="h-3.5 w-3.5" /> Delegate scoped token
+            </Button>
+          </div>
+        </form>
+      )}
+      {error && <div className="mt-3"><Alert tone="rose">{error}</Alert></div>}
+      {revoked && <div className="mt-3"><Alert tone="mint">{revoked}</Alert></div>}
+      {delegated && (
+        <div className="mt-4 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 text-[12px]">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge tone="violet">depth {delegated.depth}</Badge>
+            <span className="text-slate-400">expires {relativeTime(delegated.expiresAt)}</span>
+            <div className="ml-auto flex items-center gap-2">
+              <CopyButton text={delegated.accessToken} label="Copy token" size="sm" />
+              <Button size="sm" variant="danger" loading={revoke.isPending}
+                onClick={() => revoke.mutate()}>Revoke subtree</Button>
+            </div>
+          </div>
+          <div className="space-y-1 font-mono text-[11px] text-slate-400">
+            <div className="break-all">jti: {delegated.jti}</div>
+            <div className="break-all">parent: {delegated.parentJti}</div>
+          </div>
+        </div>
+      )}
+    </Panel>
   )
 }

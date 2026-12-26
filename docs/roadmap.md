@@ -102,8 +102,9 @@ and documentation updates.
 
 ### M3.6 — Dashboard-managed configuration ✅ done
 - `GET/PUT /api/settings` (global admin gate) persists user-appropriate runtime configuration in
-  `instance_settings` (`V8__instance_settings.sql`); static defaults in `application.yml` seed the singleton and a
-  saved dashboard override takes precedence immediately without a restart.
+  `instance_settings` (`V8__instance_settings.sql`); static defaults in `application.yml` seed the singleton and
+  `InstanceSettingsService.get()` reads the row from PostgreSQL on every call with no per-JVM config cache, so a
+  saved dashboard override takes effect immediately across replicas without a restart.
 - Exposed in Settings: agent/approval TTLs, delegation max depth, DPoP toggle, max body size,
   audit-export endpoint/secret (write-only)/interval/batch size. Deployment secrets, Spring profile,
   CORS origins and RLS stay environment-only.
@@ -122,12 +123,15 @@ and documentation updates.
 ### M3.8 — Horizontal scaling foundations ✅ done
 - `EventBus` now persists events in `workspace_events` (`V11` + `V12` PostgreSQL RLS) and each instance
   polls for its local SSE subscribers (default 500 ms, 1-hour retention), so browsers connected to any
-  replica receive the same events.
+  replica receive the same events. `AuditService` publishes every audit event as `audit.appended`
+  (`type`, `id`, `seq`) via `publishAfterCommit`, so each event produces exactly one SSE frame.
+- `instance_settings` and `oidc_settings` are DB-backed with no per-JVM config cache: OWNER changes on
+  any replica propagate immediately to every other replica without a restart.
 - `MockSaasService` state moved from in-memory maps to `mock_saas_state` JSON rows locked with
   `SELECT ... FOR UPDATE` inside a transaction, giving every replica the same customers/orders/tickets
   and preventing concurrent refund overspend.
-- Remaining per-JVM state (rate-limit counters, DPoP proof replay guard, audit-export cursors) is
-  explicitly documented; proxy-level limits are required across replicas.
+- Remaining per-JVM state is limited to rate-limit counters, the DPoP proof replay guard, and
+  audit-export cursors; proxy-level limits are required across replicas.
 
 ### M3.9 — Python SDK + CLI ✅ done
 - `sdks/python/` (`auctora-sdk`): stdlib-only typed Python client mirroring the TypeScript SDK
@@ -135,7 +139,7 @@ and documentation updates.
   audit verify/anchor/export, instance settings, OAuth connectors) plus `AuctoraError` and optional DPoP hook.
 - `auctora` CLI with JSON output for signup/login/me, settings, agents/secret rotation, token exchange,
   gateway actions, delegation, MCP, copilot, audit verification and anchors.
-- `make test-python-sdk` and CI `python-sdk` job run 2 local HTTP tests (no external deps).
+- `make test-python-sdk` and CI `python-sdk` job run 5 local HTTP tests (no external deps).
 
 ## M4 — Multi-user teams and zero baked-in configuration
 
@@ -158,7 +162,10 @@ and documentation updates.
 - Removed all `AUCTORA_OIDC_*` env configuration. IdP settings (enabled, issuer, client ID, encrypted client
   secret, scopes, claim mapping, auto-provision, button label) are managed by the OWNER via
   `GET/PUT /api/oidc/settings` backed by `oidc_settings` (`V16`).
-- `OidcClientRegistrationRepository` discovers the issuer dynamically on settings change; no restart needed.
+- `OidcSettingsService` reads `oidc_settings` from PostgreSQL on every call (no per-JVM config cache),
+  and `OidcClientRegistrationRepository` compares a fingerprint of issuer URI, client ID, client secret
+  and scopes to rediscover the issuer dynamically on settings change (clearing the registration when
+  disabled, warning on an invalid issuer); no restart needed and changes propagate across replicas.
   Login page SSO button reads `/api/public/auth-options` live; non-OWNERs get 403 on IdP settings.
 
 ### M4.4 — Server-enforced rate limits ✅ done

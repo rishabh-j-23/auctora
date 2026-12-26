@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
+  Anchor,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -15,6 +16,20 @@ import { useWorkspaceId } from '../lib/auth'
 import { eventMeta, summarizeEvent } from '../lib/events'
 import { absoluteTime, relativeTime } from '../lib/format'
 import type { AuditEvent, VerifyResult } from '../lib/types'
+
+interface AuditAnchor {
+  workspaceId: string
+  sequence: number
+  headHash: string
+  signedAt: string
+  signature: string
+}
+interface AnchorVerification {
+  valid: boolean
+  signatureValid: boolean
+  matchesCurrentHead: boolean
+  message: string
+}
 import {
   Alert,
   Badge,
@@ -53,6 +68,21 @@ export default function AuditPage() {
     mutationFn: () => api<VerifyResult>(`/api/workspaces/${ws}/audit/verify`, { method: 'POST' }),
   })
 
+  const anchor = useMutation({
+    mutationFn: () => api<AuditAnchor>(`/api/workspaces/${ws}/audit/anchor`),
+  })
+  const verifyAnchor = useMutation({
+    mutationFn: (snapshot: AuditAnchor) =>
+      api<AnchorVerification>(`/api/workspaces/${ws}/audit/anchor/verify`, {
+        body: {
+          sequence: snapshot.sequence,
+          headHash: snapshot.headHash,
+          signedAt: snapshot.signedAt,
+          signature: snapshot.signature,
+        },
+      }),
+  })
+
   const events = useMemo(() => auditQuery.data ?? [], [auditQuery.data])
   const types = useMemo(() => {
     const counts = new Map<string, number>()
@@ -82,6 +112,9 @@ export default function AuditPage() {
           <>
             <Button variant="secondary" loading={verify.isPending} onClick={() => verify.mutate()}>
               <ShieldCheck className="h-4 w-4" /> Verify chain
+            </Button>
+            <Button variant="secondary" loading={anchor.isPending} onClick={() => anchor.mutate()}>
+              <Anchor className="h-4 w-4" /> Issue anchor
             </Button>
             <Button variant="primary" loading={exporting} onClick={() => void handleExport()}>
               <Download className="h-4 w-4" /> Export JSONL
@@ -118,6 +151,41 @@ export default function AuditPage() {
       {verify.error && (
         <div className="mb-5">
           <Alert tone="rose">{errorMessage(verify.error)}</Alert>
+        </div>
+      )}
+      {anchor.data && (
+        <Panel className="mb-5 p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Anchor className="h-4 w-4 text-violet-300" /> Signed head-hash anchor
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge tone="violet">seq #{anchor.data.sequence}</Badge>
+              <Button size="sm" variant="secondary" loading={verifyAnchor.isPending}
+                onClick={() => verifyAnchor.mutate(anchor.data!)}>
+                Verify anchor
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-1 font-mono text-[11.5px] text-slate-400">
+            <div className="break-all">head: <span className="text-slate-200">{anchor.data.headHash}</span></div>
+            <div className="break-all">signature: <span className="text-slate-200">{anchor.data.signature}</span></div>
+            <div>signed at: {anchor.data.signedAt}</div>
+          </div>
+          {verifyAnchor.data && (
+            <div className="mt-3">
+              <Alert tone={verifyAnchor.data.valid ? 'mint' : 'rose'}>
+                {verifyAnchor.data.valid
+                  ? 'Anchor signature valid and still matches the current chain head.'
+                  : `Anchor check failed: ${verifyAnchor.data.message}`}
+              </Alert>
+            </div>
+          )}
+        </Panel>
+      )}
+      {(anchor.error || verifyAnchor.error) && (
+        <div className="mb-5">
+          <Alert tone="rose">{errorMessage(anchor.error || verifyAnchor.error)}</Alert>
         </div>
       )}
       {exportError && (

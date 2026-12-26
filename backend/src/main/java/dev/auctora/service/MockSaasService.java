@@ -36,7 +36,6 @@ public class MockSaasService {
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
-    private final java.util.concurrent.ConcurrentHashMap<String, Object> workspaceLocks = new java.util.concurrent.ConcurrentHashMap<>();
 
     public MockSaasService(@Qualifier("bootstrapJdbcClient") JdbcClient jdbc, ObjectMapper mapper,
                            @Qualifier("bootstrapTransactionManager") PlatformTransactionManager transactionManager) {
@@ -201,24 +200,22 @@ public class MockSaasService {
     }
 
     private MockState load(String workspaceId) {
-        synchronized (workspaceLocks.computeIfAbsent(workspaceId, id -> new Object())) {
-            String json = jdbc.sql("""
-                            SELECT data FROM mock_saas_state
-                            WHERE workspace_id = :ws AND collection = :c AND entity_id = :e
-                            FOR UPDATE
-                            """)
-                    .param("ws", workspaceId).param("c", COLLECTION).param("e", ENTITY)
-                    .query(String.class).optional().orElse(null);
-            if (json == null) {
-                MockState empty = new MockState(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
-                save(workspaceId, empty);
-                return empty;
-            }
-            try {
-                return mapper.readValue(json, MockState.class);
-            } catch (JsonProcessingException ex) {
-                throw new IllegalStateException("Corrupt mock SaaS state for workspace " + workspaceId, ex);
-            }
+        String json = jdbc.sql("""
+                        SELECT data FROM mock_saas_state
+                        WHERE workspace_id = :ws AND collection = :c AND entity_id = :e
+                        FOR UPDATE
+                        """)
+                .param("ws", workspaceId).param("c", COLLECTION).param("e", ENTITY)
+                .query(String.class).optional().orElse(null);
+        if (json == null) {
+            MockState empty = new MockState(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+            save(workspaceId, empty);
+            return empty;
+        }
+        try {
+            return mapper.readValue(json, MockState.class);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Corrupt mock SaaS state for workspace " + workspaceId, ex);
         }
     }
 

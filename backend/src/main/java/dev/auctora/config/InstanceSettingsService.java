@@ -26,7 +26,6 @@ public class InstanceSettingsService {
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
     private final AppProperties defaults;
-    private volatile Config current;
 
     public InstanceSettingsService(JdbcClient jdbc, ObjectMapper mapper, AppProperties defaults) {
         this.jdbc = jdbc;
@@ -34,15 +33,9 @@ public class InstanceSettingsService {
         this.defaults = defaults;
     }
 
+    /** Reads the singleton row on every call so OWNER changes propagate across replicas immediately. */
     public Config get() {
-        Config value = current;
-        if (value == null) {
-            synchronized (this) {
-                if (current == null) current = load();
-                value = current;
-            }
-        }
-        return value;
+        return load();
     }
 
     @Transactional
@@ -77,7 +70,6 @@ public class InstanceSettingsService {
                 .param("by", userId)
                 .param("at", Ids.now())
                 .update();
-        current = updated;
         log.info("Instance settings updated by user {}", userId);
         return view(updated);
     }
@@ -86,7 +78,6 @@ public class InstanceSettingsService {
     @Transactional
     public synchronized void resetToEnvironment() {
         jdbc.sql("DELETE FROM instance_settings WHERE id = :id").param("id", ROW_ID).update();
-        current = fromDefaults();
     }
 
     public SettingsView view() {

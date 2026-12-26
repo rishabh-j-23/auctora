@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Beaker,
@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
+import type { PolicyDraft } from '@auctora/sdk'
 import { api, errorMessage } from '../lib/api'
 import { useAuth, useWorkspaceId } from '../lib/auth'
 import { relativeTime } from '../lib/format'
@@ -64,13 +65,16 @@ function nextKey() {
   return `r-${keyCounter}`
 }
 
-function toDraft(p: Policy): Draft {
+function toDraft(p: Policy | PolicyDraft): Draft {
+  const rules = (p.rules ?? []) as ReadonlyArray<{
+    id?: string; name: string; effect: string; tools?: string[]; conditions?: string[]
+  }>
   return {
     name: p.name,
-    requireIntentCheck: p.requireIntentCheck,
-    maxActionsPerDay: p.maxActionsPerDay,
-    maxDailyAmount: p.maxDailyAmount,
-    rules: (p.rules ?? []).map((r) => ({
+    requireIntentCheck: p.requireIntentCheck ?? false,
+    maxActionsPerDay: p.maxActionsPerDay ?? 0,
+    maxDailyAmount: p.maxDailyAmount ?? 0,
+    rules: rules.map((r) => ({
       key: nextKey(),
       id: r.id ?? '',
       name: r.name,
@@ -98,6 +102,10 @@ export default function PolicyPage() {
   const ws = useWorkspaceId()
   const { isAdmin } = useAuth()
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
+  const [copilotDraft, setCopilotDraft] = useState<PolicyDraft | null>(null)
+  const [draftVersion, setDraftVersion] = useState(0)
+  const [editorDraft, setEditorDraft] = useState<PolicyDraft | null>(null)
+  const handleEditorDraft = useCallback((draft: PolicyDraft) => setEditorDraft(draft), [])
 
   const policyQuery = useQuery({
     queryKey: ['policy', ws],
@@ -153,18 +161,26 @@ export default function PolicyPage() {
       {policyQuery.error && <Alert tone="rose">{errorMessage(policyQuery.error)}</Alert>}
       {policyQuery.data && (
         <PolicyEditor
-          key={`${policyQuery.data.id}:${policyQuery.data.version}`}
+          key={`${policyQuery.data.id}:${policyQuery.data.version}:${draftVersion}`}
           ws={ws}
           policy={policyQuery.data}
           tools={tools}
           isAdmin={isAdmin}
-          onSaved={(message) => setSavedMessage(message)}
+          initialDraft={copilotDraft ?? undefined}
+          onDraftChange={handleEditorDraft}
+          onSaved={(message) => {
+            setCopilotDraft(null)
+            setSavedMessage(message)
+          }}
         />
       )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <CopilotPanel ws={ws} isAdmin={isAdmin} />
-        <ShadowPanel ws={ws} isAdmin={isAdmin} />
+        <CopilotPanel ws={ws} isAdmin={isAdmin} onApply={(draft) => {
+          setCopilotDraft(draft)
+          setDraftVersion((v) => v + 1)
+        }} />
+        <ShadowPanel ws={ws} isAdmin={isAdmin} draft={editorDraft} />
       </div>
 
       {history.length > 0 && (
@@ -205,17 +221,30 @@ function PolicyEditor({
   policy,
   tools,
   isAdmin,
+  initialDraft,
+  onDraftChange,
   onSaved,
 }: {
   ws: string
   policy: Policy
   tools: Tool[]
   isAdmin: boolean
+  initialDraft?: PolicyDraft
+  onDraftChange?: (draft: PolicyDraft) => void
   onSaved: (message: string) => void
 }) {
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<Draft>(() => toDraft(policy))
+  const [draft, setDraft] = useState<Draft>(() => toDraft(initialDraft ?? policy))
   const [saveError, setSaveError] = useState<string | null>(null)
+  useEffect(() => {
+    onDraftChange?.({
+      name: draft.name.trim() || 'Draft',
+      requireIntentCheck: draft.requireIntentCheck,
+      maxActionsPerDay: Number(draft.maxActionsPerDay) || 0,
+      maxDailyAmount: Number(draft.maxDailyAmount) || 0,
+      rules: serializeRules(draft.rules) as PolicyDraft['rules'],
+    })
+  }, [draft, onDraftChange])
 
   const [testTool, setTestTool] = useState('')
   const [testArgs, setTestArgs] = useState('{}')

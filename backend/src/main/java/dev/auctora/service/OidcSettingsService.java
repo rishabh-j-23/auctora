@@ -23,7 +23,6 @@ public class OidcSettingsService {
     private final JdbcClient jdbc;
     private final CryptoService crypto;
     private final ObjectMapper mapper;
-    private volatile Internal current;
 
     public OidcSettingsService(JdbcClient jdbc, CryptoService crypto, ObjectMapper mapper) {
         this.jdbc = jdbc;
@@ -31,15 +30,9 @@ public class OidcSettingsService {
         this.mapper = mapper;
     }
 
+    /** Reads the singleton row on every call so OWNER changes propagate across replicas immediately. */
     public Internal get() {
-        Internal value = current;
-        if (value == null) {
-            synchronized (this) {
-                if (current == null) current = load();
-                value = current;
-            }
-        }
-        return value;
+        return load();
     }
 
     public PublicView view() {
@@ -90,7 +83,6 @@ public class OidcSettingsService {
         jdbc.sql("DELETE FROM oidc_settings WHERE id = :id").param("id", ROW_ID).update();
         jdbc.sql("INSERT INTO oidc_settings (id, config, updated_by, updated_at) VALUES (:id, :config, :by, :at)")
                 .param("id", ROW_ID).param("config", json).param("by", userId).param("at", Ids.now()).update();
-        current = next;
         log.info("OIDC settings updated by user {}", userId);
         return view();
     }

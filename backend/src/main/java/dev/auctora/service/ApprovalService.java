@@ -284,7 +284,6 @@ public class ApprovalService {
                 .update();
         ApprovalView view = mapRow(load(workspaceId, id));
         eventBus.publishAfterCommit(workspaceId, "approval.decided", Map.of("approvalId", id, "status", finalStatus));
-        eventBus.publishAfterCommit(workspaceId, "audit.appended", Map.of("type", "action.executed", "approvalId", id));
         return view;
     }
 

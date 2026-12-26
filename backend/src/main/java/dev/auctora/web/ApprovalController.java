@@ -43,6 +43,7 @@ public class ApprovalController {
     public ApprovalService.ApprovalView approve(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId,
                                                 @PathVariable String approvalId, @RequestBody(required = false) DecisionRequest request) {
         String role = accessService.requireAdmin(user.id(), workspaceId);
+        approvalService.expireStale(workspaceId);
         return approvalService.decide(workspaceId, approvalId, user.id(), role, true,
                 request == null ? null : request.note());
     }
@@ -51,6 +52,7 @@ public class ApprovalController {
     public ApprovalService.ApprovalView deny(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId,
                                              @PathVariable String approvalId, @RequestBody(required = false) DecisionRequest request) {
         String role = accessService.requireAdmin(user.id(), workspaceId);
+        approvalService.expireStale(workspaceId);
         return approvalService.decide(workspaceId, approvalId, user.id(), role, false,
                 request == null ? null : request.note());
     }

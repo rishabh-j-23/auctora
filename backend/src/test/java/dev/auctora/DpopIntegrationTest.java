@@ -42,6 +42,14 @@ class DpopIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+    @org.junit.jupiter.api.BeforeEach
+    void clearSettingsOverrides() {
+        jdbc.sql("DELETE FROM instance_settings").update();
+    }
+
+    @Autowired
     private ObjectMapper mapper;
 
     private String proof(ECKey key, String method, String htu, String accessToken) throws Exception {

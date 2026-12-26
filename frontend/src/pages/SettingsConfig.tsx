@@ -194,6 +194,9 @@ export function OAuthPanel({ ws, isAdmin, isOwner }: { ws: string; isAdmin: bool
   const [authorizeUrl, setAuthorizeUrl] = useState('')
   const [tokenUrl, setTokenUrl] = useState('')
   const [userInfoUrl, setUserInfoUrl] = useState('')
+  const [revokeUrl, setRevokeUrl] = useState('')
+  const [apiBaseUrl, setApiBaseUrl] = useState('')
+  const [enabled, setEnabled] = useState(true)
   const [scopes, setScopes] = useState('')
 
   const providers = useQuery({
@@ -218,9 +221,16 @@ export function OAuthPanel({ ws, isAdmin, isOwner }: { ws: string; isAdmin: bool
       authorizeUrl: authorizeUrl.trim(),
       tokenUrl: tokenUrl.trim(),
       userInfoUrl: userInfoUrl.trim() || undefined,
+      revokeUrl: revokeUrl.trim() || undefined,
+      apiBaseUrl: apiBaseUrl.trim() || undefined,
+      enabled,
     }),
     onMutate: () => setError(null),
-    onSuccess: () => { setName(''); setClientId(''); setClientSecret(''); setAuthorizeUrl(''); setTokenUrl(''); setUserInfoUrl(''); setScopes(''); invalidate() },
+    onSuccess: () => {
+      setName(''); setClientId(''); setClientSecret(''); setAuthorizeUrl(''); setTokenUrl('');
+      setUserInfoUrl(''); setRevokeUrl(''); setApiBaseUrl(''); setEnabled(true); setScopes('')
+      invalidate()
+    },
     onError: (err) => setError(errorMessage(err)),
   })
   const deleteProvider = useMutation({
@@ -315,6 +325,19 @@ export function OAuthPanel({ ws, isAdmin, isOwner }: { ws: string; isAdmin: bool
               <label className="label" htmlFor="oauth-userinfo">User info URL (optional)</label>
               <input id="oauth-userinfo" className="input font-mono text-[12px]" placeholder="https://provider.example/user" value={userInfoUrl} onChange={(e) => setUserInfoUrl(e.target.value)} />
             </div>
+            <div>
+              <label className="label" htmlFor="oauth-revoke">Revoke URL (optional)</label>
+              <input id="oauth-revoke" className="input font-mono text-[12px]" placeholder="https://provider.example/revoke" value={revokeUrl} onChange={(e) => setRevokeUrl(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="oauth-api-base">API base URL (optional)</label>
+              <input id="oauth-api-base" className="input font-mono text-[12px]" placeholder="https://api.provider.example" value={apiBaseUrl} onChange={(e) => setApiBaseUrl(e.target.value)} />
+            </div>
+            <label className="sm:col-span-2 flex items-center gap-2 text-[13px] text-slate-200">
+              <input type="checkbox" className="h-4 w-4 accent-emerald-400" checked={enabled}
+                onChange={(e) => setEnabled(e.target.checked)} />
+              Enabled
+            </label>
           </div>
           <div className="mt-3 flex justify-end">
             <Button size="sm" variant="primary" loading={saveProvider.isPending}

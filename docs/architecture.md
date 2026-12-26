@@ -34,13 +34,13 @@ auctora/
 │       ├── CredentialService      encrypted vault (AES-256-GCM), server-side resolve for egress
 │       ├── CryptoService          key derivation, encrypt/decrypt, secret generation, SHA-256 helpers
 │       ├── ToolService            tool registry, argument validation, execution dispatch
-│       ├── MockSaasService        in-memory mock SaaS backends isolated per workspace
-│       ├── AuditService           per-workspace hash chain, verification, JSONL export
+│       ├── MockSaasService        PostgreSQL-backed mock SaaS backends isolated per workspace
+│       ├── AuditService           per-workspace hash chain, verification, JSONL export, SSE publishing
 │       ├── UsageService           per-agent daily action/amount counters
 │       ├── LlmService             BYOK provider calls (OpenAI, Anthropic, OpenCode Go, OpenAI-compatible)
 │       ├── PlaygroundService      scripted scenarios and live BYOK chat, transcripts
 │       ├── DashboardService       overview aggregates
-│       ├── EventBus               in-memory SSE fan-out (publish after commit)
+│       ├── EventBus               DB-backed SSE fan-out (workspace_events, publish after commit)
 │       └── SeedService            idempotent optional demo template
 ├── frontend/src/     React 19 + TypeScript + Vite + Tailwind v4 + TanStack Query SPA
 e2e/                      Playwright + Docker Compose full-stack suite
@@ -119,8 +119,11 @@ and removing members, with last-OWNER protection; `AccessService` enforces admin
 ### OIDC/SSO for human login (M3.7, OWNER-managed in M4.5)
 
 The OWNER configures the IdP in Settings → OIDC/SSO (`oidc_settings`, `V16`, client secret encrypted with
-the master key; no env variables). `OidcClientRegistrationRepository` discovers the provider dynamically
-via `ClientRegistrations.fromIssuerLocation` and Spring Security's OAuth2 Client handles
+the master key; no env variables). `OidcSettingsService` reads the singleton row on every call (no
+per-JVM config cache), so changes on any replica take effect immediately.
+`OidcClientRegistrationRepository` compares a fingerprint of issuer URI, client ID, client secret and
+scopes to rebuild the registration via `ClientRegistrations.fromIssuerLocation` when settings change
+(clearing it when disabled and logging a warning for an unreachable issuer), and Spring Security's OAuth2 Client handles
 `/oauth2/authorization/oidc` → `/login/oauth2/code/oidc` (short HTTP session for state/nonce only).
 `OidcLoginService.complete` maps email/name claims, auto-provisions a blank workspace on first login
 (optional), stores a SHA-256-hashed single-use 60-second code in `oidc_login_codes` (`V9`/`V10`), and
@@ -314,6 +317,8 @@ approval and resumes the scripted transcript in one call, with the same admin ch
 - Assigns the next `seq` for the workspace (starting at 1), takes the previous event's `hash` (genesis is 64
   zeros), serialises the payload canonically, and computes
   `hash = SHA-256(prevHash + "|" + workspaceId + "|" + seq + "|" + type + "|" + occurredAt + "|" + payloadJson)`.
+- After the insert, `AuditService` calls `EventBus.publishAfterCommit(workspaceId, "audit.appended", {type, id, seq})`,
+  so every audit event produces exactly one SSE frame in `workspace_events` when its transaction commits.
 - `POST …/audit/verify` re-walks every event from `seq = 1`, recomputing each hash and checking `prevHash`
   linkage. It returns `{valid, count, firstInvalidSeq?, headHash, message}`.
 - `GET …/audit` returns newest first (optional `?type=` filter, `?limit=` default 100); `GET …/audit/export`
@@ -366,7 +371,7 @@ proposed arguments.
   transcript plus a status: `NEW`, `COMPLETED`, or `AWAITING_APPROVAL`.
 - **Scripted scenarios** (`normal-refund`, `blocked-refund`, `prompt-injection`, `explicit-refund-45`) are
   deterministic scripts executed server-side. Each run:
-  1. resets that workspace's in-memory **mock SaaS** state (orders, tickets, refunds) so the scenario is
+  1. resets that workspace's PostgreSQL-backed **mock SaaS** state (orders, tickets, refunds) so the scenario is
      repeatable,
   2. mints a short-lived token for the session's agent with the scenario's user prompt as the intent and
      `scriptedIntent=true` (so the Intent Guard uses its deterministic heuristic even if the workspace has an
@@ -394,17 +399,17 @@ proposed arguments.
 ## 10. Events and realtime hints
 
 `EventBus` holds `SseEmitter` subscribers per workspace (30-minute emitter timeout) and exposes
-`GET /api/workspaces/{ws}/events` (`text/event-stream`, member-authenticated). Events are published
-**after commit** (`publishAfterCommit`) so subscribers never see rolled-back state. Event names are the change
-kind — currently `approval.created` (payload includes `approvalId`, `status: "PENDING"`), `approval.decided`
-(`approvalId`, final `status`) and `audit.appended` (`type`, optional `auditId`/`approvalId`) — with small JSON
-payloads. The `approval.decided` notification for lazy expiry is published immediately because no transaction
-is active there.
+`GET /api/workspaces/{ws}/events` (`text/event-stream`, member-authenticated). Events are persisted
+**after commit** (`publishAfterCommit`) in the shared `workspace_events` table so subscribers never see
+rolled-back state, and each replica polls that table (default 500 ms) for its local subscribers. Event names
+are the change kind — `approval.created` (payload includes `approvalId`, `status: "PENDING"`),
+`approval.decided` (`approvalId`, final `status`) and `audit.appended` (`type`, `id`, `seq`, published by
+`AuditService` for every audit event) — with small JSON payloads. The `approval.decided` notification for
+lazy expiry is published immediately because no transaction is active there.
 
 Browser `EventSource` cannot attach an `Authorization` header, so the dashboard does not depend on SSE: it uses
 TanStack Query polling for live data, and the EventBus is available to same-origin integrations and future
-fetch-stream consumers. The bus is per-process; horizontal scaling needs a shared transport (e.g. Redis
-pub/sub).
+fetch-stream consumers. The DB-backed event log (1-hour retention) makes SSE delivery cross-replica.
 
 ---
 
@@ -460,8 +465,10 @@ optional and used only with the `dev` profile.
 - **Dashboard-managed config (`InstanceSettingsService`, M3.6):** `GET/PUT /api/settings` (global admin gate via
   `AccessService.requireInstanceAdmin`) stores user-appropriate runtime settings in the singleton
   `instance_settings` table (`V8__instance_settings.sql`). Static defaults in `application.yml` seed the singleton;
-  saved overrides are cached and read by `TokenService`, `ActionService`, `HardeningFilter`, `DpopService` and
-  `AuditExportService` immediately. Export secrets are write-only (only a configured boolean is returned).
+  `get()` reads the row from PostgreSQL on every call with no per-JVM config cache, so OWNER changes on any
+  replica take effect immediately in `TokenService`, `ActionService`, `HardeningFilter`, `DpopService` and
+  `AuditExportService` without a restart. `OidcSettingsService` follows the same DB-backed, uncached pattern
+  for `oidc_settings`. Export secrets are write-only (only a configured boolean is returned).
   No environment variables configure these settings; only deployment secrets, Spring profile, HTTP port,
   CORS origins, `trustProxyHeaders`, `rlsEnabled` and rate limits stay env-only.
 
@@ -491,12 +498,13 @@ optional and used only with the `dev` profile.
 
 ## 14. Design trade-offs and known limits
 
-- Shared state (M3.8): `workspace_events` + polling EventBus (~500 ms SSE latency, 1-hour retention) and
+- Shared state (M3.8): `instance_settings` and `oidc_settings` are read from PostgreSQL on every call (no
+  per-JVM config cache), so OWNER changes propagate across replicas; `workspace_events` + polling EventBus
+  (~500 ms SSE latency, 1-hour retention) with `AuditService` publishing every audit event to SSE, and
   `mock_saas_state` JSON rows locked via `SELECT ... FOR UPDATE` allow multiple replicas. Rate limits are
   server-enforced (`HardeningFilter`, `AUCTORA_RATE_LIMIT_*` env only — never exposed in `/api/settings`);
-  rate-limit counters,
-  DPoP proof replay guard, and audit-export cursors remain per-JVM; enforce rate limits at the reverse proxy
-  when scaling out.
+  remaining per-JVM state is limited to rate-limit counters, the DPoP proof replay guard, and audit-export
+  cursors; enforce rate limits at the reverse proxy when scaling out.
 - PostgreSQL 16 is the only runtime database. Integration tests execute the same SQL against in-memory H2 in
   `MODE=PostgreSQL` (H2 is a test-scoped dependency and is not packaged in the runtime jar), so keep migrations
   compatible with both.

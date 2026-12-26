@@ -107,8 +107,17 @@ export default function PlaygroundPage() {
     invalidateLists(next.id)
   }
 
+  const agentsQuery = useQuery({
+    queryKey: ['agents', ws],
+    queryFn: () => api<Array<{ id: string; name: string; status: string }>>(`/api/workspaces/${ws}/agents`),
+  })
+  const activeAgents = (agentsQuery.data ?? []).filter((a) => a.status === 'ACTIVE')
+  const [selectedAgentId, setSelectedAgentId] = useState('')
+
   const createSessionMutation = useMutation({
-    mutationFn: () => api<PlaygroundSession>(`/api/workspaces/${ws}/playground/sessions`, { body: { title: 'New session' } }),
+    mutationFn: () => api<PlaygroundSession>(`/api/workspaces/${ws}/playground/sessions`, {
+      body: { title: 'New session', agentId: selectedAgentId || undefined },
+    }),
     onSuccess: (created) => {
       setSelectedId(created.id)
       queryClient.setQueryData(wsKey(ws, 'session', created.id), created)
@@ -122,7 +131,7 @@ export default function PlaygroundPage() {
       let sid = args.sessionId
       if (!sid) {
         const created = await api<PlaygroundSession>(`/api/workspaces/${ws}/playground/sessions`, {
-          body: { title: 'New session' },
+          body: { title: 'New session', agentId: selectedAgentId || undefined },
         })
         sid = created.id
         setSelectedId(sid)
@@ -205,7 +214,20 @@ export default function PlaygroundPage() {
             a short-lived token bound to your message as its intent.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {activeAgents.length > 0 && (
+            <select
+              aria-label="Agent for new sessions"
+              className="input h-9 w-auto min-w-40 text-[13px]"
+              value={selectedAgentId}
+              onChange={(e) => setSelectedAgentId(e.target.value)}
+            >
+              <option value="">Default agent</option>
+              {activeAgents.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+            </select>
+          )}
           <Button
             variant="secondary"
             onClick={() => createSessionMutation.mutate()}

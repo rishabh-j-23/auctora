@@ -371,7 +371,6 @@ public class ActionService {
         String auditId = auditService.log(ws, "approval.requested", payload);
 
         eventBus.publishAfterCommit(ws, "approval.created", payload);
-        eventBus.publishAfterCommit(ws, "audit.appended", Map.of("auditId", auditId, "type", "approval.requested"));
         return new PendingApproval(id, title, reason, expiresAt, auditId);
     }
 

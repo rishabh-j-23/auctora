@@ -13,7 +13,6 @@ public class OAuthProperties {
         private String tokenUrl = "";
         private String revokeUrl = "";
         private String userInfoUrl = "";
-        private String apiBaseUrl = "";
 
         public String getClientId() { return clientId; }
         public void setClientId(String clientId) { this.clientId = clientId; }
@@ -29,7 +28,5 @@ public class OAuthProperties {
         public void setRevokeUrl(String revokeUrl) { this.revokeUrl = revokeUrl; }
         public String getUserInfoUrl() { return userInfoUrl; }
         public void setUserInfoUrl(String userInfoUrl) { this.userInfoUrl = userInfoUrl; }
-        public String getApiBaseUrl() { return apiBaseUrl; }
-        public void setApiBaseUrl(String apiBaseUrl) { this.apiBaseUrl = apiBaseUrl; }
     }
 }

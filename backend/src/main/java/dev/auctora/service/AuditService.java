@@ -26,10 +26,12 @@ public class AuditService {
 
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
+    private final EventBus eventBus;
 
-    public AuditService(JdbcClient jdbc, ObjectMapper mapper) {
+    public AuditService(JdbcClient jdbc, ObjectMapper mapper, EventBus eventBus) {
         this.jdbc = jdbc;
         this.mapper = mapper;
+        this.eventBus = eventBus;
     }
 
     /**
@@ -69,6 +71,7 @@ public class AuditService {
                 .param("prev", prevHash)
                 .param("hash", hash)
                 .update();
+        eventBus.publishAfterCommit(workspaceId, "audit.appended", Map.of("type", type, "id", id, "seq", seq));
         return id;
     }
 
