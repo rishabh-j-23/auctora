@@ -1,15 +1,19 @@
 package dev.auctora.common;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -79,9 +83,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(body);
     }
 
+    /**
+     * SSE streams close after their 30-minute timeout; the dashboard reconnects on its own.
+     * Writing a JSON error body here would fail because the response is already text/event-stream.
+     */
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ExceptionHandler(AsyncRequestTimeoutException.class)
+    public void handleAsyncTimeout(AsyncRequestTimeoutException ex) {
+        log.debug("Async SSE stream timed out; client will reconnect");
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleOther(Exception ex) {
+    public ResponseEntity<?> handleOther(Exception ex, HttpServletResponse response) {
         log.error("Unhandled request error", ex);
+        if (response.isCommitted() || MediaType.TEXT_EVENT_STREAM_VALUE.equals(response.getContentType())) {
+            return ResponseEntity.noContent().build();
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("error", "internal_error");
         body.put("message", "Something went wrong on our side.");
