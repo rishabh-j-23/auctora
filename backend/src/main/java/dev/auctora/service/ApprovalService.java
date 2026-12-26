@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.ApiException;
 import dev.auctora.common.CanonicalJson;
 import dev.auctora.common.Ids;
+import dev.auctora.oauth.OAuthBroker;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +45,11 @@ public class ApprovalService {
     private final PolicyService policyService;
     private final UsageService usageService;
     private final TokenService tokenService;
-    private final CredentialService credentialService;
+    private final OAuthBroker oauthBroker;
 
     public ApprovalService(JdbcClient jdbc, ObjectMapper mapper, AuditService audit, EventBus eventBus,
                            ToolService toolService, PolicyService policyService, UsageService usageService,
-                           TokenService tokenService, CredentialService credentialService) {
+                           TokenService tokenService, OAuthBroker oauthBroker) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.audit = audit;
@@ -57,7 +58,7 @@ public class ApprovalService {
         this.policyService = policyService;
         this.usageService = usageService;
         this.tokenService = tokenService;
-        this.credentialService = credentialService;
+        this.oauthBroker = oauthBroker;
     }
 
     public List<ApprovalView> list(String workspaceId, String status) {
@@ -222,7 +223,7 @@ public class ApprovalService {
         try {
             String credential = null;
             if (tool.credentialId() != null) {
-                credential = credentialService.resolve(workspaceId, tool.credentialId());
+                credential = oauthBroker.resolveForTool(workspaceId, tool.credentialId());
                 Map<String, Object> credPayload = new LinkedHashMap<>();
                 credPayload.put("credentialId", tool.credentialId());
                 credPayload.put("tool", tool.name());
@@ -296,6 +297,15 @@ public class ApprovalService {
         }
         if (!"ACTIVE".equals(token.familyStatus()) || "REVOKED".equals(token.status())) {
             return "The agent's token family was revoked before execution.";
+        }
+        OffsetDateTime now = Ids.now();
+        if (token.expiresAt().isBefore(now)) {
+            return "The agent's token expired before execution.";
+        }
+        try {
+            tokenService.verifyDelegationChain(token, now);
+        } catch (ApiException e) {
+            return e.getMessage();
         }
         String agentStatus = jdbc.sql("SELECT status FROM agents WHERE workspace_id = :ws AND id = :id")
                 .param("ws", workspaceId)

@@ -454,6 +454,17 @@ export class AuctoraClient {
     })
   }
 
+  deny(workspaceId: string, approvalId: string, note?: string): Promise<Record<string, unknown>> {
+    return this.request('POST', `/api/workspaces/${workspaceId}/approvals/${approvalId}/deny`, {
+      body: note ? { note } : {},
+    })
+  }
+
+  /** Agent-side poll for the status/result of its own approval request. */
+  pollApproval(approvalId: string): Promise<Record<string, unknown>> {
+    return this.request('GET', `/gateway/v1/approvals/${approvalId}`)
+  }
+
   audit(workspaceId: string, limit = 100): Promise<AuditEvent[]> {
     return this.request('GET', `/api/workspaces/${workspaceId}/audit?limit=${limit}`)
   }

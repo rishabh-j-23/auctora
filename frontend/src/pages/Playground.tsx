@@ -401,7 +401,10 @@ export default function PlaygroundPage() {
                 <Button
                   variant="primary"
                   onClick={() =>
-                    runScenarioMutation.mutate({ scenarioId: 'prompt-injection', sessionId: activeId })
+                    runScenarioMutation.mutate({
+                      scenarioId: escalationScenario?.id ?? 'prompt-injection',
+                      sessionId: activeId,
+                    })
                   }
                   loading={runScenarioMutation.isPending}
                 >

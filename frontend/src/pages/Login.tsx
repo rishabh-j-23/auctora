@@ -129,7 +129,7 @@ export default function Login() {
 
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <Layers className="h-3.5 w-3.5" />
-          Self-host with Docker or try the hosted demo — multi-tenant from day one, bring your own LLM key.
+          Self-host with Docker — multi-tenant from day one, bring your own LLM key.
         </div>
       </div>
 
@@ -147,7 +147,7 @@ export default function Login() {
             </h2>
             <p className="mt-1.5 text-sm text-slate-400">
               {mode === 'signup'
-                ? 'Sign up and get a seeded workspace with a Support Agent, demo tools and a safety policy.'
+                ? 'Sign up for a blank workspace, then define your own tools or restore the demo template in Settings.'
                 : 'Sign in to manage agents, approvals and your audit trail.'}
             </p>
           </div>

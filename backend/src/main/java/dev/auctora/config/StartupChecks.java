@@ -11,9 +11,8 @@ import org.springframework.stereotype.Component;
 import java.util.Arrays;
 
 /**
- * Fails fast on obviously unsafe production configuration ({@code prod} profile or
- * {@code AUCTORA_REQUIRE_SECRETS=true}) and prints loud warnings when the development defaults
- * are in use.
+ * Fails fast on missing or weak secrets in the {@code prod} profile and prints loud warnings
+ * when the local development defaults are in use.
  */
 @Component
 public class StartupChecks implements ApplicationRunner {
@@ -42,7 +41,7 @@ public class StartupChecks implements ApplicationRunner {
                     + (weakJwt ? "AUCTORA_JWT_SECRET " : "")
                     + (weakMaster ? "AUCTORA_MASTER_KEY " : "")
                     + "— set strong random values (e.g. `openssl rand -base64 48`). "
-                    + "No default or development secrets are bundled.";
+                    + "Prod has no default secrets; local-only dev defaults live in application-dev.yml.";
             throw new IllegalStateException(message);
         }
 
@@ -52,7 +51,7 @@ public class StartupChecks implements ApplicationRunner {
             boolean loopback = exportUrl.startsWith("http://localhost:")
                     || exportUrl.startsWith("http://127.0.0.1:");
             if (!https && !loopback) {
-                String message = "AUCTORA_AUDIT_EXPORT_URL must use HTTPS (loopback HTTP allowed for local testing): "
+                String message = "auctora.audit-export.url must use HTTPS (loopback HTTP allowed for local testing): "
                         + exportUrl;
                 throw new IllegalStateException(message);
             }

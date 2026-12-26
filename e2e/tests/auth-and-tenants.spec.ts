@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ApiClient, createTenant, TEST_PASSWORD } from '../support/api'
 
-test('signup seeds a workspace with an agent, tools, policy and masked credentials', async ({
+test('restoring the demo template provisions an agent, tools, policy and masked credentials', async ({
   request,
 }) => {
   const tenant = await createTenant(request)

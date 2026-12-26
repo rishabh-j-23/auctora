@@ -78,8 +78,8 @@ cross-tenant lookup returns `404`, never a permission error that would leak exis
 
 ### Tenant provisioning
 
-`POST /api/auth/signup` creates the user, a workspace named *Acme Support* and an `OWNER` membership — **no demo
-resources are seeded**. `POST /api/workspaces/{ws}/demo/reset` (also triggered by scripted Playground scenarios)
+`POST /api/auth/signup` creates the user and a workspace named *Acme Support* with an `OWNER` membership for the
+first account on a fresh installation (`ADMIN` for later signups) — **no demo resources are seeded**. `POST /api/workspaces/{ws}/demo/reset` (also triggered by scripted Playground scenarios)
 idempotently restores the optional demo template via `SeedService`: Support Agent, four built-in tools,
 **Support Safety Policy v1**, a random demo billing credential (`demo_billing_…`) and sample SaaS records.
 Workspace admins can instead define their own tools (`POST /api/workspaces/{ws}/tools`) targeting HTTPS endpoints.
@@ -502,7 +502,7 @@ optional and used only with the `dev` profile.
   compatible with both.
 - Policy conditions use SpEL in a restricted `SimpleEvaluationContext`, not a formal policy language (see
   [ADR-0002](adr/0002-spel-policy-conditions.md) and [docs/policy.md](policy.md)).
-- The audit chain is per workspace (not global) and not anchored externally.
+- The audit chain is per workspace (not global); signed head-hash anchors and optional NDJSON SIEM export provide external tamper evidence.
 - Lazy approval expiry means an expired approval is only marked `EXPIRED` when approvals are next read or
   decided.
 - PostgreSQL RLS (`V3__tenant_rls.sql`, `TenantAwareDataSource`) forces tenant policies on every

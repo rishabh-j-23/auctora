@@ -339,9 +339,11 @@ export default function OverviewPage() {
                   {demoStatus.data.demoDataPresent ? 'Demo data present' : 'Demo data deleted'}
                 </Badge>
               )}
-              <Button size="sm" variant="secondary" loading={resetDemo.isPending} onClick={() => resetDemo.mutate()}>
-                <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
-              </Button>
+              {isAdmin && (
+                <Button size="sm" variant="secondary" loading={resetDemo.isPending} onClick={() => resetDemo.mutate()}>
+                  <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
+                </Button>
+              )}
               {isAdmin && demoStatus.data?.demoDataPresent && (
                 <Button size="sm" variant="danger" loading={deleteDemo.isPending} onClick={() => deleteDemo.mutate()}>
                   <Trash2 className="h-3.5 w-3.5" /> Delete demo data

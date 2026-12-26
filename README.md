@@ -232,7 +232,7 @@ restores it automatically). The template is idempotent and adds:
 
 - **Billing API (demo)** credential, encrypted at rest, mapped to `billing.issue_refund`; its value is never
   readable back through the API.
-- **In-memory mock SaaS data** (isolated per workspace): orders `1042`–`1045` and tickets `T-9001`–`T-9004`.
+- **PostgreSQL-backed mock SaaS data** (isolated per workspace): orders `1042`–`1045` and tickets `T-9001`–`T-9004`.
 
 ---
 
@@ -368,15 +368,15 @@ Intent Guard, approval and audit rules apply. Without a key, live chat returns a
 
 ## Policy as code
 
-The Policy page edits the active policy with a live **dry-run** (`POST /policy/test` — evaluates a draft
-without saving, executing or counting it) and **versioned publish**: every save creates a new immutable version
-(newest first in history), and the gateway picks it up immediately. Invalid drafts (unknown tools, empty
-rules, unsupported effect, malformed expressions) are rejected with `400 invalid_policy`.
+The Policy page edits the active policy with a live **dry-run** (`POST /api/workspaces/{ws}/policy/test` —
+evaluates a draft without saving, executing or counting it) and **versioned publish**: every save creates a new
+immutable version (newest first in history), and the gateway picks it up immediately. Invalid drafts (unknown
+tools, empty rules, unsupported effect, malformed expressions) are rejected with `400 invalid_policy`.
 
-**Policy Copilot** (`POST /policy/copilot`) drafts validated rules from natural language with mandatory
-dry-runs (BYOK LLM or zero-key heuristic), never auto-publishing. **Shadow mode** (`PUT /policy/shadow`)
-evaluates a draft alongside the active policy on every gateway call and records disagreements in the audit
-chain without changing enforcement.
+**Policy Copilot** (`POST /api/workspaces/{ws}/policy/copilot`) drafts validated rules from natural language with
+mandatory dry-runs (BYOK LLM or zero-key heuristic), never auto-publishing. **Shadow mode**
+(`GET/PUT/DELETE /api/workspaces/{ws}/policy/shadow`) evaluates a draft alongside the active policy on gateway
+calls and records disagreements in the audit chain without changing enforcement.
 
 Conditions are boolean expressions over `args.*` (tool arguments) and literals such as `args.amount <= 100`
 or `args.amount > 100 && args.amount <= 500`, evaluated with Spring's `SimpleEvaluationContext` (no type
@@ -442,6 +442,8 @@ CORS origins, `AUCTORA_TRUST_PROXY_HEADERS`, `AUCTORA_RLS_ENABLED` and the rate 
 | `AUCTORA_RATE_LIMIT_AUTH` / `_TOKEN_EXCHANGE` / `_GATEWAY` / `_API` | `120` / `120` / `300` / `600` | Request allowance per client IP per window for signup/login, `/api/v1/tokens`, `/gateway/**`, other `/api/**` |
 | `AUCTORA_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` for rate-limit client identity; enable only behind a trusted reverse proxy |
 | `AUCTORA_RLS_ENABLED` | `true` | Enforce PostgreSQL RLS by dropping runtime connections to `auctora_app` (disabled in `test` profile) |
+| `AUCTORA_DEV_DB_PORT` | `5432` | Host port for the local dev PostgreSQL Compose container |
+| `AUCTORA_DB_PASSWORD` | **required** in `prod` Compose | PostgreSQL password for the production Compose stack |
 
 Rotating `AUCTORA_MASTER_KEY` invalidates existing stored ciphertexts (credentials and LLM keys must be
 re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
@@ -453,7 +455,7 @@ re-entered); rotating `AUCTORA_JWT_SECRET` signs out human sessions.
 The project-level [Makefile](Makefile) wraps the common workflows (`make help` lists every target):
 
 ```bash
-make test            # fast checks: 53 JUnit ITs (in-memory H2) + SDK + frontend, no Docker
+make test            # fast checks: 61 JUnit tests (in-memory H2) + SDK + frontend, no Docker
 make test-e2e        # Playwright + Docker Compose full-stack suite (prod image, PostgreSQL 16, browser)
 make dev             # local PostgreSQL 16 + Spring Boot dev profile on :8080
 make build           # self-contained jar with the bundled dashboard
@@ -462,7 +464,7 @@ make build           # self-contained jar with the bundled dashboard
 Or run each layer directly:
 
 ```bash
-cd backend  && mvn -B test                    # 53 JUnit 5 + MockMvc integration tests
+cd backend  && mvn -B test                    # 61 JUnit 5 + MockMvc integration tests
 cd frontend && npm run lint && npm run build  # lint, type-check, production build
 cd e2e      && npm ci && npx playwright install chromium && npm test
 ```
@@ -522,13 +524,14 @@ Makefile                  project-level task runner
 
 ## Scope and alpha notes
 
-**In M1 (this release):** auth/workspaces/agents/tokens, built-in mock tools, credential vault + broker,
-policy engine with versioning and dry-run, REST + MCP gateways, approvals with SSE notifications, tamper-evident
-audit with verification/export, BYOK LLM settings, Intent Guard with heuristic fallback, live + scripted
-Playground, full dashboard, single Docker image, CI and docs.
+**Implemented (M1–M4):** auth/workspaces/agents/tokens, blank-slate workspaces + custom HTTP tools and an
+optional demo template, credential vault + broker, policy engine with versioning/dry-run/Copilot/shadow mode,
+REST + MCP gateways, approvals with SSE notifications, tamper-evident audit with signed anchors/verification/export,
+BYOK LLM settings (OpenAI, Anthropic, OpenCode Go, OpenAI-compatible), Intent Guard with heuristic fallback,
+live + scripted Playground, sub-agent delegation and cascade revocation, DPoP, OAuth connectors and OIDC/SSO,
+teams with OWNER/ADMIN/MEMBER RBAC, full dashboard, TypeScript & Python SDKs, single Docker image, CI and docs.
 
-**Explicitly out of M1:** real OAuth connectors to third-party SaaS, sub-agent delegation and cascade
-revocation, Policy Copilot, shadow mode, OIDC/SSO, SIEM export, DPoP, and client SDKs.
+**Deliberately deferred:** multi-region deployments and operational/compliance programs (SOC 2, ISO 27001).
 
 **Alpha simplifications** (documented as deliberate trade-offs in [docs/adr](docs/adr)):
 
@@ -537,11 +540,12 @@ revocation, Policy Copilot, shadow mode, OIDC/SSO, SIEM export, DPoP, and client
 2. Passwords use BCrypt; no email verification, password reset or MFA yet.
 3. Policy conditions are SpEL boolean expressions evaluated in `SimpleEvaluationContext` rather than Cedar
    (see ADR-0002).
-4. SSE notifications use an in-memory per-instance `EventBus`; the dashboard also polls, and events are
-   invalidation hints, not durable streams. Horizontal scaling would need a shared bus.
-5. Approaches requiring OAuth in M1 are replaced by the encrypted credential vault + server-side injection.
-6. Built-in tools are backed by an in-memory mock SaaS with per-workspace isolation; scripted scenario runs
-   reset that mock state per workspace for repeatable demos (the gateway/audit state is real and persists).
+4. SSE notifications use a PostgreSQL-backed `EventBus` (`workspace_events` polled by each replica, 1-hour
+   retention); events are invalidation hints, and the dashboard also polls.
+5. OAuth connectors coexist with the encrypted credential vault + server-side injection for custom tools.
+6. Built-in demo tools are backed by PostgreSQL-backed mock SaaS state (`mock_saas_state`, per-workspace
+   isolation); scripted scenario runs reset that state per workspace for repeatable demos (the gateway/audit
+   state is real and persists).
 7. The Intent Guard heuristic is regex/shape-based for order and amount references; it is intentionally
    conservative and never grants authority.
 8. Live Playground tool-calling supports OpenAI, Anthropic, OpenCode Go and OpenAI-compatible chat-completions endpoints;

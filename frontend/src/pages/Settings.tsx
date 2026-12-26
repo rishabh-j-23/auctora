@@ -499,9 +499,11 @@ function DemoReset({ ws, isAdmin }: { ws: string; isAdmin: boolean }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" loading={reset.isPending} onClick={() => reset.mutate()}>
-          <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
-        </Button>
+        {isAdmin && (
+          <Button variant="secondary" size="sm" loading={reset.isPending} onClick={() => reset.mutate()}>
+            <RefreshCw className="h-3.5 w-3.5" /> Reset demo data
+          </Button>
+        )}
         {isAdmin && status.data?.demoDataPresent && (
           <Button variant="danger" size="sm" loading={remove.isPending} onClick={() => remove.mutate()}>
             <Trash2 className="h-3.5 w-3.5" /> Delete demo data

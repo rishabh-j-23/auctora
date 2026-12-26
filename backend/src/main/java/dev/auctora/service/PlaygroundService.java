@@ -112,14 +112,14 @@ public class PlaygroundService {
     }
 
     @Transactional
-    public SessionView create(String workspaceId, String userId, String agentId, String title) {
+    public SessionView create(String workspaceId, String userId, String agentId, String title, boolean canSeed) {
         String resolvedAgentId;
         if (agentId == null || agentId.isBlank()) {
             resolvedAgentId = jdbc.sql("SELECT id FROM agents WHERE workspace_id = :ws ORDER BY created_at ASC LIMIT 1")
                     .param("ws", workspaceId)
                     .query(String.class)
                     .optional()
-                    .orElseGet(() -> seedService.seedDemo(workspaceId, userId).agentId());
+                    .orElseGet(() -> canSeed ? seedService.seedDemo(workspaceId, userId).agentId() : null);
             if (resolvedAgentId == null) {
                 throw ApiException.badRequest("no_agent", "Create an agent before starting a Playground session.");
             }
@@ -216,12 +216,17 @@ public class PlaygroundService {
     // ------------------------------------------------------------------ scripted scenarios
 
     @Transactional
-    public SessionView runScenario(String workspaceId, String userId, String sessionId, String scenarioId) {
+    public SessionView runScenario(String workspaceId, String userId, String sessionId, String scenarioId,
+                                   boolean canSeed) {
         SessionRow row = load(workspaceId, userId, sessionId);
         ScenarioView scenario = scenarios().stream().filter(s -> s.id().equals(scenarioId)).findFirst()
                 .orElseThrow(() -> ApiException.notFound("scenario_not_found", "Unknown demo scenario."));
         // Scripted scenarios are deterministic and repeatable: ensure the demo template and reset records.
-        seedService.seedDemo(workspaceId, userId);
+        if (canSeed) {
+            seedService.seedDemo(workspaceId, userId);
+        } else if (toolService.rows(workspaceId).isEmpty()) {
+            throw ApiException.forbidden("admin_required", "An admin must restore the demo template first.");
+        }
         mockSaas.reset(workspaceId);
         Transcript t = new Transcript();
         t.scenario = scenario.id();

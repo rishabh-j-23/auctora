@@ -169,6 +169,14 @@ class AuctoraClient:
         return self.request("POST", f"/api/workspaces/{workspace_id}/approvals/{approval_id}/approve",
                             body={"note": note} if note else {})
 
+    def deny(self, workspace_id: str, approval_id: str, note: str | None = None) -> dict[str, Any]:
+        return self.request("POST", f"/api/workspaces/{workspace_id}/approvals/{approval_id}/deny",
+                            body={"note": note} if note else {})
+
+    def poll_approval(self, approval_id: str) -> dict[str, Any]:
+        """Agent-side poll for the status/result of its own approval request."""
+        return self.request("GET", f"/gateway/v1/approvals/{approval_id}")
+
     def audit(self, workspace_id: str, limit: int = 100) -> list[dict[str, Any]]:
         return self.request("GET", f"/api/workspaces/{workspace_id}/audit?limit={limit}")
 

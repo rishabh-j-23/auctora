@@ -71,6 +71,7 @@ export default function ApprovalsPage() {
       void queryClient.invalidateQueries({ queryKey: ['approvals', ws] })
       void queryClient.invalidateQueries({ queryKey: ['overview', ws] })
       void queryClient.invalidateQueries({ queryKey: ['audit', ws] })
+      void queryClient.invalidateQueries({ queryKey: ['playground', ws] })
     },
     onError: (err, args) => {
       setErrors((prev) => ({ ...prev, [args.id]: errorMessage(err) }))

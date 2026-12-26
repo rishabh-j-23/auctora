@@ -7,7 +7,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,9 +44,10 @@ public class PlaygroundController {
     public ResponseEntity<PlaygroundService.SessionView> create(@AuthenticationPrincipal AuthUser user,
                                                                 @PathVariable String workspaceId,
                                                                 @RequestBody(required = false) CreateSessionRequest request) {
-        accessService.requireMember(user.id(), workspaceId);
+        String role = accessService.requireMember(user.id(), workspaceId);
         PlaygroundService.SessionView view = playgroundService.create(workspaceId, user.id(),
-                request == null ? null : request.agentId(), request == null ? null : request.title());
+                request == null ? null : request.agentId(), request == null ? null : request.title(),
+                AccessService.isAdmin(role));
         return ResponseEntity.status(HttpStatus.CREATED).body(view);
     }
 
@@ -69,8 +69,9 @@ public class PlaygroundController {
     @PostMapping("/playground/sessions/{sessionId}/scenarios/{scenarioId}")
     public PlaygroundService.SessionView runScenario(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId,
                                                      @PathVariable String sessionId, @PathVariable String scenarioId) {
-        accessService.requireMember(user.id(), workspaceId);
-        return playgroundService.runScenario(workspaceId, user.id(), sessionId, scenarioId);
+        String role = accessService.requireMember(user.id(), workspaceId);
+        return playgroundService.runScenario(workspaceId, user.id(), sessionId, scenarioId,
+                AccessService.isAdmin(role));
     }
 
     @PostMapping("/playground/sessions/{sessionId}/messages")
@@ -109,7 +110,7 @@ public class PlaygroundController {
 
     @PostMapping("/demo/reset")
     public Map<String, Object> resetDemo(@AuthenticationPrincipal AuthUser user, @PathVariable String workspaceId) {
-        accessService.requireMember(user.id(), workspaceId);
+        accessService.requireAdmin(user.id(), workspaceId);
         return playgroundService.resetDemoData(workspaceId, user.id());
     }
 

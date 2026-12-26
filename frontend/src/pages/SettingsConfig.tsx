@@ -74,6 +74,7 @@ function InstanceSettingsForm({
     auditExportUrl: initial.auditExportUrl,
     auditExportSecret: '',
     auditExportIntervalSeconds: String(initial.auditExportIntervalSeconds),
+    auditExportInitialDelaySeconds: String(initial.auditExportInitialDelaySeconds),
     auditExportBatchSize: String(initial.auditExportBatchSize),
     oauthRedirectUri: initial.oauthRedirectUri,
     oauthStateTtlSeconds: String(initial.oauthStateTtlSeconds),
@@ -93,6 +94,7 @@ function InstanceSettingsForm({
       auditExportUrl: form.auditExportUrl.trim(),
       ...(form.auditExportSecret.trim() ? { auditExportSecret: form.auditExportSecret.trim() } : {}),
       auditExportIntervalSeconds: num(form.auditExportIntervalSeconds),
+      auditExportInitialDelaySeconds: num(form.auditExportInitialDelaySeconds),
       auditExportBatchSize: num(form.auditExportBatchSize),
       oauthRedirectUri: form.oauthRedirectUri.trim(),
       oauthStateTtlSeconds: num(form.oauthStateTtlSeconds),
@@ -137,8 +139,9 @@ function InstanceSettingsForm({
             <input id="cfg-export-secret" type="password" className="input" placeholder="Write-only secret"
               value={form.auditExportSecret} disabled={saving} onChange={(e) => set('auditExportSecret', e.target.value)} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="sm:col-span-2 grid gap-3 sm:grid-cols-3">
             <NumberField id="cfg-export-interval" label="Interval (s)" value={form.auditExportIntervalSeconds} onChange={(v) => set('auditExportIntervalSeconds', v)} disabled={saving} />
+            <NumberField id="cfg-export-delay" label="Initial delay (s)" value={form.auditExportInitialDelaySeconds} onChange={(v) => set('auditExportInitialDelaySeconds', v)} disabled={saving} />
             <NumberField id="cfg-export-batch" label="Batch size" value={form.auditExportBatchSize} onChange={(v) => set('auditExportBatchSize', v)} disabled={saving} />
           </div>
         </div>

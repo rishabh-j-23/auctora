@@ -258,6 +258,7 @@ export default function Layout() {
     void queryClient.invalidateQueries({ queryKey: ['approvals'] })
     void queryClient.invalidateQueries({ queryKey: ['overview'] })
     void queryClient.invalidateQueries({ queryKey: ['audit'] })
+    void queryClient.invalidateQueries({ queryKey: ['playground'] })
   })
 
   useEffect(() => setMobileOpen(false), [location.pathname])

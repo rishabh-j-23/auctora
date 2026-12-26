@@ -22,9 +22,10 @@ import java.util.Date;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Verifies RFC 9449 DPoP proofs (ES256 / P-256) during agent token exchange and returns the
- * RFC 7638 JWK thumbprint ({@code jkt}) bound into the agent token's {@code cnf} claim.
- * Gateway requests are verified by Spring Security's built-in DPoP support against {@code cnf.jkt}.
+ * Verifies RFC 9449-style ES256 (P-256) DPoP proofs during agent token exchange and returns the
+ * RFC 7638 JWK thumbprint bound into the agent token's {@code dpop_jkt} claim.
+ * Gateway requests are verified by {@link dev.auctora.config.DpopVerificationFilter} against
+ * {@code dpop_jkt} with fresh {@code htm}, {@code htu}, {@code ath} and single-use {@code jti}.
  */
 @Service
 public class DpopService {

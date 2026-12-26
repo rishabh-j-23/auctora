@@ -63,7 +63,7 @@ $45 as a fallback"). The agent follows them.
 
 **Residual risk:** the heuristic Intent Guard (no LLM key or scripted mode) is pattern-based (amounts, order
 references, write-tool shape) and is not a semantic judge; an LLM-based guard is probabilistic and can be
-wrong. Policy rules remain the hard boundary, which is why the default seeded policy puts `ASK` on all
+wrong. Policy rules remain the hard boundary, so admin-authored policies must put `ASK` on actions needing review (the optional demo template's policy does for mid-sized refunds)
 mid-size refunds. A policy that auto-allows a broad set of write tools with `requireIntentCheck=false` is
 inherently weaker.
 
@@ -204,13 +204,13 @@ status transition and commit, the transaction rolls back and the request stays `
   configured frontend origin for split deployments (the bundled SPA is same-origin).
 
 **Mitigations (M2.1):** fixed-window per-client rate limits on `/api/auth/*` and `/api/v1/tokens`
-(`60` requests/minute by default, `429 rate_limited` with `Retry-After`), plus a 256 KB body cap.
+(`120`/`120`/`300`/`600` requests per 60 s window for auth/token-exchange/gateway/api, `429 rate_limited` with `Retry-After`), plus a 256 KB body cap.
 
 **Residual risk:** no account lockout, CAPTCHA, email verification, password reset, or MFA yet; a public
 deployment should still put `/api/auth/*` behind a proxy with bot protection. The in-memory limiter is
 per-JVM, so multi-replica deployments need proxy-level global limits. HS256 with a shared secret is simpler
 than asymmetric JWT signing or OIDC and is documented in
-[ADR-0001](adr/0001-stateless-bearer-sessions.md); OIDC/SSO is deferred to M3.
+[ADR-0001](adr/0001-stateless-bearer-sessions.md); OIDC/SSO is OWNER-configured via `/api/oidc/settings`.
 
 ### T9. Stored XSS / browser token theft
 
@@ -221,7 +221,7 @@ than asymmetric JWT signing or OIDC and is documented in
 - LLM/agent/tool output is displayed as escaped text; audit payloads are rendered as JSON text.
 
 **Residual risk:** an XSS vulnerability anywhere in the app would allow token theft from `localStorage`
-(mitigated by CSP in production deployments and short 12 h token lifetime). CSP headers are not set by the
+(mitigated by CSP headers set by `HardeningFilter` and short 12 h token lifetime). CSP headers are set by the
 app in M1; configure them at the reverse proxy.
 
 ### T10. SSRF / unsafe outbound calls
@@ -267,7 +267,7 @@ BYOK keys.
 
 - Minimal dependency surface (Spring Boot web/security/oauth2 resource server/jdbc/validation/actuator/flyway,
   Nimbus JOSE, PostgreSQL driver, test-only H2, React/Vite/Tailwind/TanStack Query/lucide-react/react-router-dom).
-- `StartupChecks` fails fast on missing or weak `AUCTORA_JWT_SECRET` / `AUCTORA_MASTER_KEY` in **every** profile;
+- `StartupChecks` fails fast on missing or weak `AUCTORA_JWT_SECRET` / `AUCTORA_MASTER_KEY` in `prod`;
   no default secrets are bundled in `prod`. `dev` hardcodes local-only JWT/master/database values in `application-dev.yml` and `docker-compose.dev.yml`; prod Compose requires operator-supplied `AUCTORA_JWT_SECRET`, `AUCTORA_MASTER_KEY` and `AUCTORA_DB_PASSWORD`.
 - The `dev` and `prod` profiles are explicit (`application-dev.yml` / `application-prod.yml`, with `dev` as
   `spring.profiles.default`). `prod` uses PostgreSQL, has no default JWT/master-key secrets, and limits CORS to

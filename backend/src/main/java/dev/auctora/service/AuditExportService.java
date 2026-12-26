@@ -4,18 +4,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.auctora.common.Ids;
 import dev.auctora.config.AppProperties;
 import dev.auctora.config.InstanceSettingsService;
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 
 /**
  * Pushes signed NDJSON batches of audit events to an optional external SIEM / WORM endpoint.
@@ -30,15 +33,41 @@ public class AuditExportService {
     private final JdbcClient jdbc;
     private final InstanceSettingsService settings;
     private final CryptoService crypto;
+    private final TaskScheduler scheduler;
     private final RestClient http;
     private final ConcurrentHashMap<String, Long> cursors = new ConcurrentHashMap<>();
+    private volatile ScheduledFuture<?> nextRun;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public AuditExportService(JdbcClient jdbc, InstanceSettingsService settings, CryptoService crypto) {
+    public AuditExportService(JdbcClient jdbc, InstanceSettingsService settings, CryptoService crypto,
+                              TaskScheduler scheduler) {
         this.jdbc = jdbc;
         this.settings = settings;
         this.crypto = crypto;
+        this.scheduler = scheduler;
         this.http = RestClient.builder().build();
+    }
+
+    /** Self-rescheduling loop so OWNER changes to interval/initial-delay take effect without a restart. */
+    @PostConstruct
+    void start() {
+        scheduleNext(Math.max(1, settings.get().auditExportInitialDelaySeconds()));
+    }
+
+    private void scheduleNext(long delaySeconds) {
+        ScheduledFuture<?> previous = nextRun;
+        nextRun = scheduler.schedule(() -> {
+            try {
+                exportPending();
+            } catch (Exception ex) {
+                log.warn("Audit export cycle failed", ex);
+            } finally {
+                scheduleNext(Math.max(1, settings.get().auditExportIntervalSeconds()));
+            }
+        }, Instant.now().plusSeconds(delaySeconds));
+        if (previous != null) {
+            previous.cancel(false);
+        }
     }
 
     private AppProperties.AuditExport exportConfig() {
@@ -52,8 +81,6 @@ public class AuditExportService {
         return out;
     }
 
-    @Scheduled(fixedDelayString = "${auctora.audit-export.interval-seconds:300}000",
-            initialDelayString = "${auctora.audit-export.initial-delay-seconds:60}000")
     public void exportPending() {
         AppProperties.AuditExport config = exportConfig();
         if (config.getUrl() == null || config.getUrl().isBlank()) {
