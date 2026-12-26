@@ -16,11 +16,9 @@ reports, docs fixes, integration tests, UI polish, and features from the roadmap
 **Prerequisites:** Java 21, Maven 3.9+, Node 22+ (npm), and Docker (or a local PostgreSQL 16 server).
 
 ```bash
-# Provide your own JWT/master secrets (no secret defaults are bundled)
-export AUCTORA_JWT_SECRET="$(openssl rand -base64 48)"
-export AUCTORA_MASTER_KEY="$(openssl rand -base64 48)"
+# Local database (PostgreSQL 16 on localhost:5432, auctora/auctora/auctora);
+# dev JWT/master secrets are local-only defaults in application-dev.yml.
 
-# Local database (PostgreSQL 16 on localhost:5432, auctora/auctora/auctora)
 docker compose -f docker-compose.dev.yml up -d
 
 # Backend (`dev` profile, PostgreSQL on localhost:5432)

@@ -95,10 +95,6 @@ More detail: [docs/architecture.md](docs/architecture.md).
 ### Option A - local development (`dev` profile + PostgreSQL)
 
 ```bash
-# 0. Provide your own JWT and master secrets (nothing is bundled)
-export AUCTORA_JWT_SECRET="$(openssl rand -base64 48)"
-export AUCTORA_MASTER_KEY="$(openssl rand -base64 48)"
-
 # 1. Start PostgreSQL 16 on localhost:5432 (db/user/password: auctora, local dev only)
 docker compose -f docker-compose.dev.yml up -d
 
@@ -134,7 +130,7 @@ and runs both Flyway migration sets against PostgreSQL. Override with `SPRING_DA
 
 | Profile | Activated by | Database | Secrets | CORS | Use for |
 | --- | --- | --- | --- | --- | --- |
-| **`dev`** (default) | nothing, or `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL 16 on `localhost:5432` via `docker-compose.dev.yml` (db/user/password `auctora` hardcoded for local dev; override with `SPRING_DATASOURCE_*`) | `AUCTORA_JWT_SECRET` and `AUCTORA_MASTER_KEY` are **mandatory in every profile** | `AUCTORA_FRONTEND_ORIGIN` (default `http://localhost:5173`) + `http://localhost:5173` / `http://127.0.0.1:5173` | local development, demos |
+| **`dev`** (default) | nothing, or `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL 16 on `localhost:5432` via `docker-compose.dev.yml` (db/user/password `auctora` hardcoded for local dev; override with `SPRING_DATASOURCE_*`) | local dev secrets hardcoded in `application-dev.yml`; `prod` requires strong `AUCTORA_JWT_SECRET` and `AUCTORA_MASTER_KEY` | `AUCTORA_FRONTEND_ORIGIN` (default `http://localhost:5173`) + `http://localhost:5173` / `http://127.0.0.1:5173` | local development, demos |
 | **`prod`** | `SPRING_PROFILES_ACTIVE=prod` | PostgreSQL 16 from `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` (defaults to `jdbc:postgresql://localhost:5432/auctora`) | `AUCTORA_JWT_SECRET` (≥ 32 chars, no `change-me`) and `AUCTORA_MASTER_KEY` (≥ 24 chars, no `change-me`) are **mandatory** — missing or weak values abort startup | same-origin only unless `AUCTORA_FRONTEND_ORIGIN` names one allowed origin | single VM / container deployments |
 | **`test`** | `@ActiveProfiles("test")` in the test suite | in-memory H2 | fixed test secrets | — | integration tests |
 
@@ -421,8 +417,8 @@ Deployment-level settings (JWT/master/DB secrets, Spring profile, CORS origins, 
 | `PORT` | `8080` | HTTP port |
 | `SPRING_PROFILES_ACTIVE` | `dev` | `dev` (PostgreSQL on localhost:5432, warnings) or `prod` (PostgreSQL, strict secrets, CORS locked down) |
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | dev: `jdbc:postgresql://localhost:5432/auctora` / `auctora` / `auctora`; prod: same URL and user, empty password | JDBC datasource |
-| `AUCTORA_JWT_SECRET` | **required in all profiles** | HS256 signing key for human and agent JWTs — ≥ 32 random chars, no default |
-| `AUCTORA_MASTER_KEY` | **required in all profiles** | Root for encryption of stored credentials and LLM keys — ≥ 24 random chars, no default |
+| `AUCTORA_JWT_SECRET` | dev local-only value in `application-dev.yml`; **required** in `prod` | HS256 signing key for human and agent JWTs — ≥ 32 random chars, no default in prod |
+| `AUCTORA_MASTER_KEY` | dev local-only value in `application-dev.yml`; **required** in `prod` | Root for encryption of stored credentials and LLM keys — ≥ 24 random chars, no default in prod |
 | `AUCTORA_TOKEN_TTL` | `900` | Agent access token lifetime (seconds) |
 | `AUCTORA_APPROVAL_TTL` | `300` | Pending approval lifetime (seconds) |
 | `AUCTORA_FRONTEND_ORIGIN` | dev: `http://localhost:5173`; prod: unset (same-origin) | CORS origin; in `prod` the only cross-origin origin allowed (`dev` additionally always allows the two Vite origins) |

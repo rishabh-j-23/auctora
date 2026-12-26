@@ -481,8 +481,8 @@ optional and used only with the `dev` profile.
   healthcheck on `/actuator/health`. `docker-compose.yml` adds PostgreSQL 16 with a health-gated dependency,
   runs the app with `SPRING_PROFILES_ACTIVE=prod`, and requires the JWT, master-key and database secrets.
   `docker-compose.dev.yml` is the matching database-only file for local `dev` runs (credentials
-  `auctora`/`auctora` on port 5432, data in the `auctora-dev-pgdata` volume). JWT/master secrets remain operator-supplied.
-- **Startup checks:** `StartupChecks` fails fast in every profile when `AUCTORA_JWT_SECRET` is shorter than 32 chars or `AUCTORA_MASTER_KEY` is shorter than 24 chars (no defaults are bundled). It also
+  `auctora`/`auctora` on port 5432, data in the `auctora-dev-pgdata` volume). local-only dev JWT/master secrets are hardcoded in `application-dev.yml`; prod requires operator-supplied secrets.
+- **Startup checks:** `StartupChecks` fails fast when `AUCTORA_JWT_SECRET` is shorter than 32 chars or `AUCTORA_MASTER_KEY` is shorter than 24 chars (prod has no defaults; only `application-dev.yml` carries local-only values). It also
   reports whether a bundled dashboard was found (`classpath:static/index.html`), warning loudly in `prod` if
   the jar was built without the frontend.
 

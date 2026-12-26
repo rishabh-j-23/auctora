@@ -12,9 +12,9 @@ spring:
     locations: classpath:db/migration/common,classpath:db/migration/postgresql
 
 auctora:
-  # No bundled defaults: every secret is supplied by the operator.
-  jwt-secret: ${AUCTORA_JWT_SECRET:}
-  master-key: ${AUCTORA_MASTER_KEY:}
+  # Local development only (never used by prod). Replace with your own secrets in production.
+  jwt-secret: ${AUCTORA_JWT_SECRET:auctora-local-dev-jwt-secret-not-for-production-0123456789}
+  master-key: ${AUCTORA_MASTER_KEY:auctora-local-dev-master-key-not-for-production-0123456789}
   frontend-origin: ${AUCTORA_FRONTEND_ORIGIN:http://localhost:5173}
   # Also allows http://localhost:5173 and http://127.0.0.1:5173 for Vite hot-reload setups.
   dev-cors: true
